@@ -155,6 +155,7 @@ onMounted(load);
             <div class="d-none d-print-block text-center fw-bold">{{ auth.businessName }}</div>
             <div class="d-none d-print-block text-center">Statement of Account — {{ c.name }}</div>
             <div class="d-none d-print-block text-center small">{{ st.from || "simula" }} hanggang {{ st.to || "ngayon" }}</div>
+            <div class="table-responsive">
             <table class="table table-sm small align-middle mb-0">
               <thead class="text-muted"><tr><th>Petsa</th><th>Uri</th><th>Ref</th><th class="text-end">Utang</th><th class="text-end">Bayad / bawas</th><th class="text-end">Balanse</th></tr></thead>
               <tbody>
@@ -172,6 +173,7 @@ onMounted(load);
                 <tr><td colspan="3">Kabuuan</td><td class="text-end">{{ pesoC(st.chargesC) }}</td><td class="text-end">{{ pesoC(st.creditsC) }}</td><td class="text-end">{{ pesoC(st.endingC) }}</td></tr>
               </tfoot>
             </table>
+            </div>
           </div>
         </div>
       </div>

@@ -20,7 +20,7 @@ const width = computed(() => (props.receipt.width === 80 ? "80mm" : "58mm"));
       <div v-if="receipt.header" class="pre">{{ receipt.header }}</div>
     </div>
     <div class="rule"></div>
-    <div class="d-flex justify-content-between"><span>{{ sale.saleNo }}</span><span>{{ when }}</span></div>
+    <div class="d-flex flex-wrap justify-content-between column-gap-2"><span>{{ sale.saleNo }}</span><span>{{ when }}</span></div>
     <div>Cashier: {{ sale.cashierName }}</div>
     <div v-if="sale.customerName">Customer: {{ sale.customerName }}</div>
     <div v-if="reprint" class="text-center fw-bold">*** REPRINT ***</div>

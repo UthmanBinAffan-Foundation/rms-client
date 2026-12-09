@@ -162,7 +162,7 @@ onMounted(async () => {
             <option value="">Lahat ng status</option>
             <option v-for="s in STATUS_OPTIONS[tab.key]" :key="s" :value="s">{{ s }}</option>
           </select>
-          <select v-model="filters.supplier" class="form-select form-select-sm w-auto" aria-label="Supplier">
+          <select v-model="filters.supplier" class="form-select form-select-sm w-auto text-truncate" style="max-width: min(260px, 100%)" aria-label="Supplier">
             <option value="">Lahat ng supplier</option>
             <option v-for="s in suppliers" :key="s._id" :value="s._id">{{ s.name }}</option>
           </select>

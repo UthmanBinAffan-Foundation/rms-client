@@ -4,7 +4,7 @@ import api, { errMsg } from "../../services/api.js";
 import { useAuthStore } from "../../stores/auth.js";
 import { pesoC, fmtM } from "../../utils/qty.js";
 import { PAYMENT_LABELS } from "../../utils/labels.js";
-import { businessDay, formatLongDatePH } from "../../utils/phTime.js";
+import { businessDay } from "../../utils/phTime.js";
 import DailyBars from "../../components/DailyBars.vue";
 
 // Dashboard. ADMIN: KPIs ng branch (o lahat ng branch). CASHIER: sariling shift at benta ngayon.
@@ -49,7 +49,7 @@ onMounted(load);
     <div class="d-flex flex-wrap align-items-end gap-2 mb-3">
       <div>
         <h5 class="fw-bold mb-0">Magandang araw, {{ auth.fullName || auth.username }}!</h5>
-        <div class="text-muted small">{{ formatLongDatePH() }} · {{ auth.businessName }}</div>
+        <div class="text-muted small">{{ auth.businessName }}</div>
       </div>
       <div class="ms-auto d-flex gap-2 align-items-center">
         <button v-if="canReports && auth.branches.length > 1" class="btn btn-sm" :class="allBranches ? 'btn-primary' : 'btn-outline-secondary'" @click="toggleAll">

@@ -283,33 +283,33 @@ onBeforeUnmount(() => {
           <div class="card-body p-3">
             <ProductPicker ref="picker" scan size="lg" placeholder="I-scan ang barcode o hanapin ang produkto… (F2)" @select="addProduct" />
             <div class="table-responsive mt-3">
-              <table class="table table-sm align-middle mb-0">
+              <table class="table table-sm align-middle mb-0 cart-table">
                 <thead class="small text-muted">
                   <tr><th>Produkto</th><th style="width: 130px">Unit</th><th style="width: 110px">Dami</th><th class="text-end">Presyo</th><th style="width: 95px">Disc ₱</th><th class="text-end">Total</th><th></th></tr>
                 </thead>
                 <tbody>
-                  <tr v-if="!cart.length"><td colspan="7" class="text-center text-muted py-5"><i class="bi bi-upc-scan fs-3 d-block mb-1"></i>Walang laman. Mag-scan o mag-search ng produkto.</td></tr>
+                  <tr v-if="!cart.length"><td colspan="7" class="c-empty text-center text-muted py-5"><i class="bi bi-upc-scan fs-3 d-block mb-1"></i>Walang laman. Mag-scan o mag-search ng produkto.</td></tr>
                   <tr v-for="(l, i) in cart" :key="l.id">
-                    <td>
+                    <td class="c-name">
                       <div class="fw-semibold">{{ l.product.name }}</div>
                       <div v-if="ql(i)?.wholesale" class="small text-success"><i class="bi bi-tags me-1"></i>Wholesale na presyo</div>
                     </td>
-                    <td>
+                    <td class="c-unit" data-label="Unit">
                       <select v-model="l.unit" class="form-select form-select-sm" :aria-label="`Unit ng ${l.product.name}`">
                         <option v-for="u in sellUnits(l.product)" :key="u.code" :value="u.code">{{ u.label || u.code }}</option>
                       </select>
                     </td>
-                    <td>
+                    <td class="c-qty" data-label="Dami">
                       <input
                         v-model="l.qty" type="number" min="0" class="form-control form-control-sm"
                         :step="l.product.allowFraction ? '0.001' : '1'" :aria-label="`Dami ng ${l.product.name}`"
                       />
                       <div v-if="unitOf(l)?.factorM > 1000" class="small text-muted">= {{ fmtM(Math.round((Number(l.qty) || 0) * unitOf(l).factorM)) }} {{ l.product.baseUnit.code }}</div>
                     </td>
-                    <td class="text-end small">{{ ql(i) ? pesoC(ql(i).priceC) : "—" }}</td>
-                    <td><input v-model="l.discount" type="number" min="0" step="0.01" class="form-control form-control-sm" placeholder="0" :aria-label="`Discount ng ${l.product.name}`" /></td>
-                    <td class="text-end fw-semibold">{{ ql(i) ? pesoC(ql(i).lineTotalC) : "—" }}</td>
-                    <td class="text-end"><button class="btn btn-link btn-sm text-danger p-0" :aria-label="`Tanggalin ang ${l.product.name}`" @click="removeLine(i)"><i class="bi bi-x-circle"></i></button></td>
+                    <td class="c-price text-end small" data-label="Presyo">{{ ql(i) ? pesoC(ql(i).priceC) : "—" }}</td>
+                    <td class="c-disc" data-label="Disc ₱"><input v-model="l.discount" type="number" min="0" step="0.01" class="form-control form-control-sm" placeholder="0" :aria-label="`Discount ng ${l.product.name}`" /></td>
+                    <td class="c-total text-end fw-semibold text-nowrap" data-label="Total">{{ ql(i) ? pesoC(ql(i).lineTotalC) : "—" }}</td>
+                    <td class="c-del text-end"><button class="btn btn-link btn-sm text-danger p-0" :aria-label="`Tanggalin ang ${l.product.name}`" @click="removeLine(i)"><i class="bi bi-x-circle"></i></button></td>
                   </tr>
                 </tbody>
               </table>
@@ -420,4 +420,20 @@ onBeforeUnmount(() => {
 <style scoped>
 .pos-summary { position: sticky; top: 1rem; }
 .receipt-preview { max-height: 45vh; overflow-y: auto; }
+/* Mobile: naka-stack ang bawat item ng cart (pangalan sa itaas; Unit · Dami · Disc · Total sa ilalim) */
+@media (max-width: 575.98px) {
+  .cart-table thead { display: none; }
+  .cart-table tr { display: grid; grid-template-columns: 1.3fr 1fr 1fr auto; gap: 0.25rem 0.5rem; padding: 0.6rem 0; border-bottom: 1px solid var(--bs-border-color); }
+  .cart-table td { display: block; border: 0; padding: 0; min-width: 0; }
+  .cart-table td[data-label]::before { content: attr(data-label); display: block; font-size: 0.7rem; color: var(--bs-secondary-color); }
+  .cart-table .c-empty { grid-column: 1 / -1; }
+  .cart-table .c-name { grid-column: 1 / 4; grid-row: 1; overflow-wrap: anywhere; }
+  .cart-table .c-del { grid-column: 4; grid-row: 1; }
+  .cart-table .c-unit { grid-column: 1; grid-row: 2; }
+  .cart-table .c-qty { grid-column: 2; grid-row: 2; }
+  .cart-table .c-disc { grid-column: 3; grid-row: 2; }
+  .cart-table .c-total { grid-column: 4; grid-row: 2; align-self: end; }
+  .cart-table .c-price { grid-column: 1 / -1; grid-row: 3; text-align: left !important; }
+  .cart-table .c-price::before { display: inline !important; margin-right: 0.35rem; }
+}
 </style>

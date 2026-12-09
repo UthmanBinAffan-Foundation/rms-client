@@ -103,7 +103,7 @@ onMounted(load);
               <tr v-for="r in data.rows" v-else :key="r._id" role="button" @click="openId = r._id">
                 <td class="fw-semibold">{{ r.saleNo }}</td>
                 <td class="small">{{ fmtTime(r.soldAt) }}</td>
-                <td class="small">{{ r.cashierName }}<div v-if="r.customerName" class="text-muted"><i class="bi bi-person"></i> {{ r.customerName }}</div></td>
+                <td class="small">{{ r.cashierName }}<div v-if="r.customerName" class="text-muted text-truncate" style="max-width: 180px" :title="r.customerName"><i class="bi bi-person"></i> {{ r.customerName }}</div></td>
                 <td class="small">{{ r.itemCount }}</td>
                 <td class="small">{{ methods(r) }}</td>
                 <td class="text-end" :class="{ 'text-decoration-line-through text-muted': r.status === 'VOIDED' }">

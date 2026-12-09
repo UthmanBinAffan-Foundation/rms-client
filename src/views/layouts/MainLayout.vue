@@ -101,7 +101,8 @@ onMounted(() => { auth.refreshMe().catch(() => {}); });
       </div>
       <div class="p-3 p-lg-4" :class="{ 'pb-5': auth.impersonating }">
         <div class="text-muted small mb-3 d-lg-none"><i class="bi bi-calendar me-1"></i>{{ today }}</div>
-        <router-view :key="viewKey" />
+        <!-- path sa key: bagong customer/dokumento (ibang :id) = bagong load -->
+        <router-view :key="`${viewKey}:${route.path}`" />
       </div>
     </main>
     <ChangePasswordModal v-if="pwOpen" @close="pwOpen = false" />

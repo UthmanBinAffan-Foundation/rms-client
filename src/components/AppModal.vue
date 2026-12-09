@@ -1,4 +1,5 @@
 <script setup>
+import { ref, onMounted } from "vue";
 // Simpleng Bootstrap modal na kinokontrol ng v-if (gaya ng pattern sa Laundry)
 defineProps({
   title: { type: String, default: "" },
@@ -6,10 +7,13 @@ defineProps({
   size: { type: String, default: "" }, // "", "modal-lg", "modal-xl"
 });
 const emit = defineEmits(["close"]);
+// I-focus ang modal pagbukas (para gumana ang Esc), maliban kung may naka-focus nang field sa loob
+const root = ref(null);
+onMounted(() => { if (root.value && !root.value.contains(document.activeElement)) root.value.focus({ preventScroll: true }); });
 </script>
 
 <template>
-  <div class="modal fade show d-block" tabindex="-1" style="background: rgba(0,0,0,0.5);" @keydown.esc="emit('close')">
+  <div ref="root" class="modal fade show d-block" tabindex="-1" style="background: rgba(0,0,0,0.5);" @keydown.esc="emit('close')">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" :class="size">
       <div class="modal-content border-0 rounded-4 shadow-lg">
         <div class="modal-header bg-light border-bottom-0 py-2 px-3">

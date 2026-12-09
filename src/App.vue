@@ -184,5 +184,5 @@ onUnmounted(() => clearInterval(noticeTimer));
 </template>
 
 <style scoped>
-.announce-wrap { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 1090; width: min(560px, calc(100% - 16px)); }
+.announce-wrap { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 1035; width: min(560px, calc(100% - 16px)); }
 </style>
