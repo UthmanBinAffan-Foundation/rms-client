@@ -1,14 +1,25 @@
 <script setup>
-import { ref, watch, onMounted } from "vue";
-import { useRoute } from "vue-router";
+import { ref, computed, watch, onMounted, onBeforeUnmount } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import { useAuthStore } from "../../stores/auth.js";
+import { useSetupStore } from "../../stores/setup.js";
+import GuidePanel from "../../components/GuidePanel.vue";
 import SidebarNav from "../../components/SidebarNav.vue";
 import ChangePasswordModal from "../../components/ChangePasswordModal.vue";
+import InstallGuide from "../../components/InstallGuide.vue";
+import { canInstall, manualInstall, installGuideOpen, onInstallClick } from "../../pwa.js";
 import { formatLongDatePH } from "../../utils/phTime.js";
 import { ROLE_LABELS } from "../../utils/labels.js";
 
 const route = useRoute();
+const router = useRouter();
 const auth = useAuthStore();
+const setup = useSetupStore();
+const guideOpen = ref(false);
+// Setup Wizard: aktibo hanggang matapos/itago (multi-business — ADMIN lang)
+const setupOn = computed(() => auth.can("settings.manage") && !!auth.settings.setupActive && !auth.impersonating);
+const showPill = computed(() => setupOn.value && route.name !== "setup");
+const onKey = (e) => { if (e.key === "Escape" && guideOpen.value) guideOpen.value = false; };
 const sidebarOpen = ref(false);
 const pwOpen = ref(false);
 const today = formatLongDatePH();
@@ -32,7 +43,20 @@ async function logout() {
   window.location.href = "/login";
 }
 
-onMounted(() => { auth.refreshMe().catch(() => {}); });
+onMounted(async () => {
+  window.addEventListener("keydown", onKey);
+  await auth.refreshMe().catch(() => {});
+  if (!setupOn.value) return;
+  await setup.load().catch(() => {});
+  // Unang pasok sa session na ito → buksan ang wizard (minsan lang; may "Itago muna")
+  if (!sessionStorage.getItem("setupAutoShown") && route.name !== "setup") {
+    sessionStorage.setItem("setupAutoShown", "1");
+    router.push("/setup");
+  }
+});
+onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
+// Pagbalik mula sa ibang page habang nagse-setup → i-update ang progress
+watch(() => route.path, () => { if (setupOn.value) setup.load().catch(() => {}); });
 </script>
 
 <template>
@@ -51,7 +75,8 @@ onMounted(() => { auth.refreshMe().catch(() => {}); });
         </div>
       </div>
       <div class="ms-auto d-flex align-items-center gap-2">
-        <span class="badge bg-light text-primary" style="font-size: 0.65rem;">{{ auth.username }} · {{ ROLE_LABELS[auth.role] }}</span>
+        <button class="btn btn-sm btn-outline-light" aria-label="Gabay" @click="guideOpen = true"><i class="bi bi-question-circle"></i></button>
+        <span class="badge bg-light text-primary d-none d-sm-inline" style="font-size: 0.65rem;">{{ auth.username }} · {{ ROLE_LABELS[auth.role] }}</span>
         <button class="btn btn-sm btn-outline-light" aria-label="Logout" @click="logout"><i class="bi bi-box-arrow-left"></i></button>
       </div>
     </nav>
@@ -86,7 +111,11 @@ onMounted(() => { auth.refreshMe().catch(() => {}); });
         </button>
       </div>
       <SidebarNav />
-      <div class="p-3 border-top border-primary-subtle">
+      <div class="p-3 border-top border-primary-subtle d-grid gap-2">
+        <!-- Install: Android/PC/Mac (Chrome/Edge) = native prompt; iPhone/iPad at Safari sa Mac = gabay -->
+        <button v-if="canInstall || manualInstall" class="btn btn-light btn-sm text-primary fw-semibold" @click="onInstallClick">
+          <i class="bi bi-download me-2"></i>I-install ang app
+        </button>
         <button class="btn btn-outline-light btn-sm w-100" @click="logout"><i class="bi bi-box-arrow-left me-2"></i>Logout</button>
       </div>
     </aside>
@@ -97,7 +126,10 @@ onMounted(() => { auth.refreshMe().catch(() => {}); });
           <i class="bi bi-shop me-2"></i>{{ auth.businessName || "RDT Retail" }}
           <span class="badge text-bg-primary-subtle text-primary-emphasis ms-2 fw-semibold"><i class="bi bi-geo-alt me-1"></i>{{ auth.activeBranch?.name || "—" }}</span>
         </h6>
-        <small class="text-muted">{{ today }}</small>
+        <div class="d-flex align-items-center gap-3">
+          <small class="text-muted">{{ today }}</small>
+          <button class="btn btn-sm btn-outline-primary" @click="guideOpen = true"><i class="bi bi-question-circle me-1"></i>Gabay</button>
+        </div>
       </div>
       <div class="p-3 p-lg-4" :class="{ 'pb-5': auth.impersonating }">
         <div class="text-muted small mb-3 d-lg-none"><i class="bi bi-calendar me-1"></i>{{ today }}</div>
@@ -106,6 +138,15 @@ onMounted(() => { auth.refreshMe().catch(() => {}); });
       </div>
     </main>
     <ChangePasswordModal v-if="pwOpen" @close="pwOpen = false" />
+    <GuidePanel :open="guideOpen" @close="guideOpen = false" />
+    <InstallGuide v-if="installGuideOpen" @close="installGuideOpen = false" />
+
+    <!-- Setup progress (habang hindi pa tapos ang setup) -->
+    <router-link v-if="showPill" to="/setup" class="setup-pill shadow text-decoration-none">
+      <i class="bi bi-magic me-2"></i>
+      <span class="me-2">Setup <strong>{{ setup.progress.done }}/{{ setup.progress.total || "…" }}</strong></span>
+      <span class="badge text-bg-light">Ituloy</span>
+    </router-link>
 
     <div v-if="auth.impersonating" class="imp-banner shadow">
       <i class="bi bi-eye me-1"></i>Viewing: <strong>{{ auth.impersonating.businessName }}</strong>
@@ -117,6 +158,8 @@ onMounted(() => { auth.refreshMe().catch(() => {}); });
 
 <style scoped>
 .min-w-0 { min-width: 0; }
+.setup-pill { position: fixed; right: 16px; bottom: 16px; z-index: 1030; background: var(--bs-success); color: #fff; border-radius: 999px; padding: 8px 14px; font-size: 0.85rem; display: inline-flex; align-items: center; }
+.setup-pill:hover { filter: brightness(1.05); color: #fff; }
 .imp-banner { position: fixed; bottom: 0; left: 0; right: 0; z-index: 1080; background: #ffc107; color: #212529; font-size: 0.8rem; text-align: center; padding: 6px 12px; }
 .sidebar { position: fixed; top: 0; left: 0; height: 100%; width: 260px; z-index: 1050; transform: translateX(-100%); transition: transform 0.3s ease; }
 .sidebar.open { transform: translateX(0); }

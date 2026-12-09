@@ -1,4 +1,5 @@
 <script setup>
+import { needRefresh, updateApp, dismissUpdate } from "./pwa.js";
 import { ref, computed, watch, onUnmounted } from "vue";
 import { useRouter } from "vue-router";
 import api from "./services/api.js";
@@ -111,6 +112,13 @@ onUnmounted(() => clearInterval(noticeTimer));
 
 <template>
   <!-- Subscription reminder (closeable; balik bukas) + announcements -->
+  <!-- PWA: may bagong deploy -->
+  <div v-if="needRefresh" class="update-toast alert alert-primary shadow d-flex align-items-center gap-2 py-2 px-3 mb-0" role="status">
+    <i class="bi bi-arrow-repeat"></i>
+    <span class="small flex-grow-1">May bagong bersyon ng app.</span>
+    <button class="btn btn-primary btn-sm" @click="updateApp">I-update</button>
+    <button class="btn-close btn-sm" aria-label="Mamaya na" @click="dismissUpdate"></button>
+  </div>
   <div v-if="reminder || visibleAnn.length" class="announce-wrap">
     <div v-if="reminder" class="alert alert-warning d-flex align-items-start gap-2 py-2 px-3 mb-1 shadow-sm">
       <i class="bi bi-alarm mt-1"></i>
@@ -184,5 +192,7 @@ onUnmounted(() => clearInterval(noticeTimer));
 </template>
 
 <style scoped>
+.update-toast { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 1090; width: min(420px, calc(100% - 16px)); }
 .announce-wrap { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 1035; width: min(560px, calc(100% - 16px)); }
+@media (max-width: 991.98px) { .announce-wrap { top: 64px; } } /* mobile: sa ilalim ng top bar, hindi natatakpan ang Gabay/Logout */
 </style>

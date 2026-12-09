@@ -3,6 +3,7 @@ import { ref, computed, watch, onMounted } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { useAuthStore } from "../../stores/auth.js";
 import api, { errMsg } from "../../services/api.js";
+import { isChristmasSeason } from "../../utils/season.js";
 
 const router = useRouter();
 const route = useRoute();
@@ -81,6 +82,19 @@ const reasonMsg = computed(() => ({
   inactivity: "Na-logout ka dahil sa inactivity. Mag-login ulit.",
 }[route.query.reason] || ""));
 
+// ===== Background: landscape/portrait; Christmas edition tuwing Dec 1 – Jan 15 (oras sa Pilipinas) =====
+// ?bg=xmas o ?bg=regular — para ma-preview ang kabilang background
+const xmas = computed(() => (route.query.bg === "xmas" ? true : route.query.bg === "regular" ? false : isChristmasSeason()));
+const bgVars = computed(() => {
+  const p = xmas.value ? "/images/bg-xmas-" : "/images/bg-";
+  return {
+    "--bg-land": `url("${p}landscape-1280.webp")`,
+    "--bg-land-lg": `url("${p}landscape-1920.webp")`,
+    "--bg-port": `url("${p}portrait-720.webp")`,
+    "--bg-port-lg": `url("${p}portrait-1080.webp")`,
+  };
+});
+
 // ===== Server connection gate (Render free tier cold start) =====
 const connected = ref(false);
 const waking = ref(false);
@@ -153,7 +167,7 @@ onMounted(() => { startIntro(); connect(); });
 </script>
 
 <template>
-  <div class="login-bg">
+  <div class="login-bg" :class="{ xmas }" :style="bgVars">
     <!-- Connecting gate -->
     <div v-if="!ready" class="connect-box" role="status" aria-live="polite">
       <div class="spinner-border spinner-border-sm text-light me-2"></div>
@@ -274,7 +288,19 @@ onMounted(() => { startIntro(); connect(); });
   align-items: center;
   justify-content: center;
   padding: 1rem;
-  background: radial-gradient(circle at 20% 20%, #1e88e5 0%, #0d47a1 45%, #0b1f2a 100%);
+  /* Habang naglo-load ang larawan: gradient */
+  background: var(--bg-land) center / cover no-repeat, radial-gradient(circle at 20% 20%, #1e88e5 0%, #0d47a1 45%, #0b1f2a 100%);
+}
+/* Malaking screen o retina → mas malinaw na larawan */
+@media (orientation: landscape) and (min-width: 1400px), (orientation: landscape) and (min-width: 900px) and (min-resolution: 2dppx) {
+  .login-bg { background-image: var(--bg-land-lg), radial-gradient(circle at 20% 20%, #1e88e5 0%, #0d47a1 45%, #0b1f2a 100%); }
+}
+/* Portrait (phone, tablet na patayo): 9:16 na larawan; sa itaas naka-ankla para kita ang karatula */
+@media (orientation: portrait) {
+  .login-bg { background-image: var(--bg-port), radial-gradient(circle at 20% 20%, #1e88e5 0%, #0d47a1 45%, #0b1f2a 100%); background-position: center top; }
+}
+@media (orientation: portrait) and (min-width: 600px), (orientation: portrait) and (min-resolution: 2dppx) {
+  .login-bg { background-image: var(--bg-port-lg), radial-gradient(circle at 20% 20%, #1e88e5 0%, #0d47a1 45%, #0b1f2a 100%); }
 }
 /* Bahagyang dilim para mabasa ang card sa makulay na larawan */
 .login-bg::before { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(5, 15, 25, 0.15), rgba(5, 15, 25, 0.35)); pointer-events: none; }

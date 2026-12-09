@@ -76,6 +76,7 @@ export const useAuthStore = defineStore("auth", () => {
   };
 
   const clearSession = () => {
+    sessionStorage.removeItem("setupAutoShown"); // susunod na login: ipakita ulit ang wizard kung hindi pa tapos
     token.value = "";
     user.value = null;
     expiresAt.value = "";

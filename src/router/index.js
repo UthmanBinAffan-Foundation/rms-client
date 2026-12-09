@@ -18,6 +18,7 @@ const routes = [
     children: [
       { path: "", redirect: { name: "dashboard" } },
       { path: "dashboard", name: "dashboard", component: DashboardView, meta: { menu: "dashboard" } },
+      { path: "setup", name: "setup", component: () => import("../views/setup/SetupWizardView.vue"), meta: { perm: "settings.manage" } },
       { path: "pos", name: "pos", component: () => import("../views/pos/PosView.vue"), meta: { menu: "pos" } },
       { path: "sales", name: "sales", component: () => import("../views/pos/SalesView.vue"), meta: { menu: "sales" } },
       { path: "shift", name: "shift", component: () => import("../views/pos/ShiftView.vue"), meta: { menu: "shift" } },
@@ -65,6 +66,7 @@ router.beforeEach((to) => {
 
   if (auth.billingLocked && !auth.isSuperAdmin) return to.path === "/billing" ? true : "/billing";
 
+  if (to.meta.perm && !auth.can(to.meta.perm)) return auth.homePath;
   const menuKey = to.meta.menu;
   if (menuKey && !auth.canSeeMenu(menuForRoute(to.path, menuKey))) {
     return to.path === auth.homePath ? true : auth.homePath;
