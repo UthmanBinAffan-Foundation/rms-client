@@ -1,5 +1,6 @@
 <script setup>
 import { ref, reactive, computed, onMounted, watch } from "vue";
+import { useRoute } from "vue-router";
 import api, { errMsg } from "../../services/api.js";
 import { useAuthStore } from "../../stores/auth.js";
 import AppModal from "../../components/AppModal.vue";
@@ -11,7 +12,10 @@ import { pesoC, pesoMC, fmtM, breakdown, breakdownHint, MOVEMENT_LABELS, ADJUST_
 // ============================================================================
 
 const auth = useAuthStore();
+const route = useRoute();
 const showCost = computed(() => auth.can("products.cost.read"));
+const expiryOn = computed(() => !!auth.features.expiryTracking);
+const isoDay = (d) => (d ? new Date(d).toISOString().slice(0, 10) : "");
 const rows = ref([]);
 const total = ref(0);
 const page = ref(1);
@@ -53,16 +57,22 @@ const form = reactive({});
 const formErr = ref("");
 const busy = ref(false);
 
+const tracks = computed(() => expiryOn.value && !!modal.value?.row.product.trackExpiry);
+const modalBatches = ref([]);
 function openOpening(row) {
   const big = [...row.product.units].sort((a, b) => b.factorM - a.factorM)[0];
-  Object.assign(form, { qty: "", unit: big.code, unitCost: "" });
+  Object.assign(form, { qty: "", unit: big.code, unitCost: "", lotNo: "", expiryDate: "" });
   formErr.value = "";
   modal.value = { mode: "opening", row };
 }
-function openAdjust(row, direction = "OUT") {
-  Object.assign(form, { direction, qty: "", unit: row.product.baseUnit.code, reason: direction === "OUT" ? "DAMAGED" : "FOUND", notes: "" });
+async function openAdjust(row, direction = "OUT", preset = {}) {
+  Object.assign(form, { direction, qty: "", unit: row.product.baseUnit.code, reason: direction === "OUT" ? "DAMAGED" : "FOUND", notes: "", lotNo: "", expiryDate: "", batch: "", ...preset });
   formErr.value = "";
+  modalBatches.value = [];
   modal.value = { mode: "adjust", row };
+  if (expiryOn.value && row.product.trackExpiry) {
+    try { modalBatches.value = (await api.get(`/inventory/${row.product._id}/batches`)).data.rows; } catch { /* ok */ }
+  }
 }
 const selUnit = computed(() => modal.value?.row.product.units.find((u) => u.code === form.unit));
 // Preview ng epekto sa base unit
@@ -83,8 +93,13 @@ async function save() {
   formErr.value = "";
   try {
     const { mode, row } = modal.value;
-    if (mode === "opening") await api.post("/inventory/opening", { product: row.product._id, qty: form.qty, unit: form.unit, unitCost: form.unitCost || "0" });
-    else await api.post("/inventory/adjust", { product: row.product._id, direction: form.direction, qty: form.qty, unit: form.unit, reason: form.reason, notes: form.notes });
+    const batch = tracks.value ? { lotNo: form.lotNo, expiryDate: form.expiryDate } : {};
+    if (mode === "opening") await api.post("/inventory/opening", { product: row.product._id, qty: form.qty, unit: form.unit, unitCost: form.unitCost || "0", ...batch });
+    else await api.post("/inventory/adjust", {
+      product: row.product._id, direction: form.direction, qty: form.qty, unit: form.unit, reason: form.reason, notes: form.notes,
+      ...(form.direction === "IN" ? batch : { batch: form.batch || undefined }),
+    });
+    await loadExpiring();
     notice.value = `Na-update ang stock ng ${row.product.name}.`;
     modal.value = null;
     await load();
@@ -106,6 +121,7 @@ async function openCard(row, p = 1) {
   try {
     card.value = (await api.get(`/inventory/${row.product._id}/movements`, { params: { page: p } })).data;
     card.value.row = row;
+    card.value.batches = expiryOn.value && row.product.trackExpiry ? (await api.get(`/inventory/${row.product._id}/batches`)).data : null;
     cardPage.value = p;
   } catch (e) {
     alert(errMsg(e));
@@ -115,10 +131,39 @@ async function openCard(row, p = 1) {
 }
 const fmtDate = (d) => new Date(d).toLocaleString("en-PH", { timeZone: "Asia/Manila", dateStyle: "medium", timeStyle: "short" });
 
+// ---------------------------------------------------------------------------
+// Expiry: malapit nang mag-expire / expired (kung naka-ON ang feature)
+// ---------------------------------------------------------------------------
+const exp = ref({ rows: [], expired: 0, days: 30 });
+const expiring = ref(false);
+async function loadExpiring() {
+  if (!expiryOn.value) return;
+  try { exp.value = (await api.get("/inventory/expiring")).data; } catch { /* ok */ }
+}
+const daysText = (n) => (n < 0 ? `Expired ${-n} araw na` : n === 0 ? "Expire ngayon" : `${n} araw pa`);
+async function writeOff(b) {
+  let row = rows.value.find((r) => r.product._id === b.product);
+  if (!row) {
+    const c = (await api.get(`/inventory/${b.product}/movements`)).data;
+    row = { product: { ...(await api.get(`/products/${b.product}`)).data }, qtyM: c.qtyM };
+  }
+  expiring.value = false;
+  await openAdjust(row, "OUT", { reason: "EXPIRED", batch: b._id, qty: String(b.qtyM / 1000) });
+}
+
 onMounted(async () => {
   categories.value = (await api.get("/categories")).data;
-  await load(1);
+  if (route.query.low) filters.low = true;
+  await Promise.all([load(1), loadExpiring()]);
+  if (route.query.expiring && expiryOn.value) expiring.value = true;
 });
+// Galing sa notification habang nasa page na ito
+watch(() => route.query, (q) => {
+  if (q.low) filters.low = true;
+  if (q.expiring && expiryOn.value) { loadExpiring(); expiring.value = true; }
+});
+watch(() => auth.activeBranch?.id, () => { load(1); loadExpiring(); });
+watch(expiryOn, (on) => on && loadExpiring()); // features galing sa refreshMe
 </script>
 
 <template>
@@ -135,6 +180,14 @@ onMounted(async () => {
           <div class="small text-muted">Halaga ng stock (avg cost)</div>
           <div class="fs-5 fw-bold">{{ pesoC(totalValueC) }}</div>
         </div></div>
+      </div>
+      <div v-if="expiryOn" class="col-6 col-md-3">
+        <button class="card border-0 shadow-sm h-100 w-100 text-start" :class="exp.expired ? 'bg-danger-subtle' : ''" @click="expiring = true">
+          <div class="card-body py-2">
+            <div class="small text-muted">Malapit mag-expire ({{ exp.days }} araw)</div>
+            <div class="fs-5 fw-bold" :class="exp.rows.length ? 'text-danger' : ''">{{ exp.rows.length }} <span v-if="exp.expired" class="small fw-normal">· {{ exp.expired }} expired na</span></div>
+          </div>
+        </button>
       </div>
       <div class="col-6 col-md-3">
         <button class="card border-0 shadow-sm h-100 w-100 text-start" :class="filters.low ? 'bg-warning-subtle' : ''" @click="filters.low = !filters.low">
@@ -180,7 +233,7 @@ onMounted(async () => {
             <tr v-else-if="!rows.length"><td colspan="7" class="text-center text-muted py-4">Walang produkto. Magdagdag sa Products &amp; Pricing.</td></tr>
             <tr v-for="r in rows" v-else :key="r.product._id" :class="{ 'table-warning': r.low }">
               <td>
-                <div class="fw-semibold">{{ r.product.name }}</div>
+                <div class="fw-semibold">{{ r.product.name }}<i v-if="expiryOn && r.product.trackExpiry" class="bi bi-calendar2-x text-muted ms-1 small" title="May expiry tracking"></i></div>
                 <div class="small text-muted">{{ r.product.sku }}</div>
               </td>
               <td class="text-end fw-semibold text-nowrap" :class="{ 'text-danger': r.qtyM < 0 }">{{ fmtM(r.qtyM) }} {{ r.product.baseUnit.code }}</td>
@@ -229,6 +282,17 @@ onMounted(async () => {
             <option v-for="u in modal.row.product.units" :key="u.code" :value="u.code">{{ u.label }}{{ u.factorM !== 1000 ? ` (${fmtM(u.factorM)} ${modal.row.product.baseUnit.code})` : "" }}</option>
           </select>
         </div>
+        <template v-if="tracks && (modal.mode === 'opening' || form.direction === 'IN')">
+          <div class="col-6"><label class="form-label small fw-semibold" for="aLot">Lot / batch no.</label><input id="aLot" v-model.trim="form.lotNo" class="form-control form-control-sm" maxlength="40" /></div>
+          <div class="col-6"><label class="form-label small fw-semibold" for="aExp">Expiry date</label><input id="aExp" v-model="form.expiryDate" type="date" class="form-control form-control-sm" /></div>
+        </template>
+        <div v-if="tracks && modal.mode === 'adjust' && form.direction === 'OUT' && modalBatches.length" class="col-12">
+          <label class="form-label small fw-semibold" for="aBatch">Kunin sa batch</label>
+          <select id="aBatch" v-model="form.batch" class="form-select form-select-sm">
+            <option value="">Awtomatiko (walang petsa muna, tapos pinakamalapit mag-expire)</option>
+            <option v-for="b in modalBatches" :key="b._id" :value="b._id">Lot {{ b.lotNo || "—" }} · exp {{ isoDay(b.expiryDate) || "—" }} · {{ fmtM(b.qtyM) }} {{ modal.row.product.baseUnit.code }}</option>
+          </select>
+        </div>
         <div v-if="modal.mode === 'opening'" class="col-12">
           <label class="form-label small fw-semibold" for="aCost">Puhunan kada {{ selUnit?.label || form.unit }} (₱)</label>
           <input id="aCost" v-model="form.unitCost" class="form-control form-control-sm" inputmode="decimal" placeholder="0" />
@@ -261,6 +325,16 @@ onMounted(async () => {
         <div>Stock: <strong>{{ fmtM(card.qtyM) }} {{ card.product.baseUnit.code }}</strong> <span v-if="breakdownHint(card.qtyM, card.product)" class="text-muted">({{ breakdownHint(card.qtyM, card.product) }})</span></div>
         <div v-if="showCost">Avg cost: <strong>{{ pesoMC(card.avgCostMC) }}/{{ card.product.baseUnit.code }}</strong> · Halaga: <strong>{{ pesoC(card.valueC) }}</strong></div>
       </div>
+      <div v-if="card.batches" class="mb-3">
+        <div class="small fw-semibold mb-1"><i class="bi bi-calendar2-x me-1"></i>Mga batch</div>
+        <div class="d-flex flex-wrap gap-2 small">
+          <span v-for="b in card.batches.rows" :key="b._id" class="badge border" :class="b.daysLeft !== null && b.daysLeft < 0 ? 'text-bg-danger' : b.daysLeft !== null && b.daysLeft <= exp.days ? 'text-bg-warning' : 'text-bg-light'">
+            Lot {{ b.lotNo || "—" }} · exp {{ isoDay(b.expiryDate) || "—" }} · {{ fmtM(b.qtyM) }}
+          </span>
+          <span v-if="card.batches.untrackedM" class="badge text-bg-light border">Walang petsa · {{ fmtM(card.batches.untrackedM) }}</span>
+          <span v-if="!card.batches.rows.length && !card.batches.untrackedM" class="text-muted">Wala</span>
+        </div>
+      </div>
       <div class="table-responsive">
         <table class="table table-sm align-middle small mb-0">
           <thead><tr><th>Petsa</th><th>Uri</th><th class="text-end">Galaw</th><th class="text-end">Bago</th><th class="text-end">Pagkatapos</th><th v-if="showCost" class="text-end">Cost/{{ card.product.baseUnit.code }}</th><th>Dahilan</th><th>Sino</th></tr></thead>
@@ -286,6 +360,26 @@ onMounted(async () => {
         <button class="btn btn-sm btn-outline-secondary" :disabled="cardPage <= 1 || cardLoading" @click="openCard(card.row, cardPage - 1)"><i class="bi bi-chevron-left"></i></button>
         <span class="small align-self-center">Page {{ cardPage }} / {{ Math.ceil(card.total / card.limit) }}</span>
         <button class="btn btn-sm btn-outline-secondary" :disabled="cardPage * card.limit >= card.total || cardLoading" @click="openCard(card.row, cardPage + 1)"><i class="bi bi-chevron-right"></i></button>
+      </div>
+    </AppModal>
+
+    <!-- Malapit mag-expire -->
+    <AppModal v-if="expiring" :title="`Malapit mag-expire — ${auth.activeBranch?.name}`" icon="bi-calendar2-x" size="modal-lg" @close="expiring = false">
+      <div class="small text-muted mb-2">Mga batch na expired na o mag-e-expire sa loob ng {{ exp.days }} araw (palitan sa Settings).</div>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle small mb-0">
+          <thead><tr><th>Produkto</th><th>Lot</th><th>Expiry</th><th class="text-end">Natitira</th><th></th></tr></thead>
+          <tbody>
+            <tr v-if="!exp.rows.length"><td colspan="5" class="text-center text-muted py-3">Walang malapit mag-expire. 👍</td></tr>
+            <tr v-for="b in exp.rows" :key="b._id" :class="{ 'table-danger': b.expired }">
+              <td class="fw-semibold">{{ b.productName }}</td>
+              <td>{{ b.lotNo || "—" }}</td>
+              <td class="text-nowrap">{{ isoDay(b.expiryDate) }}<div :class="b.expired ? 'text-danger fw-semibold' : 'text-muted'">{{ daysText(b.daysLeft) }}</div></td>
+              <td class="text-end text-nowrap">{{ fmtM(b.qtyM) }} {{ b.baseUnit }}</td>
+              <td class="text-end"><button v-if="auth.can('inventory.adjust')" class="btn btn-sm btn-outline-danger" @click="writeOff(b)">I-write off</button></td>
+            </tr>
+          </tbody>
+        </table>
       </div>
     </AppModal>
   </div>

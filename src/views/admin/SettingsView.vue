@@ -15,7 +15,7 @@ const form = reactive({
   profile: { businessName: "", ownerName: "", address: "", contactNumber: "", email: "" },
   enabledBusinessTypes: [], primaryBusinessType: "",
   features: {}, allowNegativeStock: false, enabledPaymentMethods: [],
-  cashierMaxDiscountPct: 0, creditLimitPolicy: "BLOCK", cashierCanPayout: false,
+  cashierMaxDiscountPct: 0, creditLimitPolicy: "BLOCK", cashierCanPayout: false, expiryWarnDays: 30,
 });
 
 async function load() {
@@ -28,7 +28,7 @@ async function load() {
     form.enabledBusinessTypes = [...data.tenant.enabledBusinessTypes];
     form.primaryBusinessType = data.tenant.primaryBusinessType || "";
     form.features = { ...data.settings.features };
-    for (const k of ["allowNegativeStock", "enabledPaymentMethods", "cashierMaxDiscountPct", "creditLimitPolicy", "cashierCanPayout"]) form[k] = data.settings[k];
+    for (const k of ["allowNegativeStock", "enabledPaymentMethods", "cashierMaxDiscountPct", "creditLimitPolicy", "cashierCanPayout", "expiryWarnDays"]) form[k] = data.settings[k] ?? form[k];
   } catch (e) {
     error.value = errMsg(e);
   } finally {
@@ -151,6 +151,10 @@ onMounted(load);
           <div class="form-check form-switch mt-2">
             <input id="sNeg" v-model="form.allowNegativeStock" class="form-check-input" type="checkbox" />
             <label class="form-check-label small" for="sNeg">Payagan ang negative stock <span class="text-danger">(hindi inirerekomenda)</span></label>
+          </div>
+          <div v-if="form.features.expiryTracking" class="d-flex align-items-center gap-2 mt-3 small">
+            <label for="sExpDays">Babala sa expiry: ilang araw bago mag-expire</label>
+            <input id="sExpDays" v-model.number="form.expiryWarnDays" type="number" min="1" max="365" class="form-control form-control-sm" style="width: 90px" />
           </div>
         </div>
       </div>

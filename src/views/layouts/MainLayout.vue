@@ -7,6 +7,7 @@ import GuidePanel from "../../components/GuidePanel.vue";
 import SidebarNav from "../../components/SidebarNav.vue";
 import ChangePasswordModal from "../../components/ChangePasswordModal.vue";
 import InstallGuide from "../../components/InstallGuide.vue";
+import NotificationBell from "../../components/NotificationBell.vue";
 import { canInstall, manualInstall, installGuideOpen, onInstallClick } from "../../pwa.js";
 import { formatLongDatePH } from "../../utils/phTime.js";
 import { ROLE_LABELS } from "../../utils/labels.js";
@@ -75,6 +76,7 @@ watch(() => route.path, () => { if (setupOn.value) setup.load().catch(() => {});
         </div>
       </div>
       <div class="ms-auto d-flex align-items-center gap-2">
+        <NotificationBell light />
         <button class="btn btn-sm btn-outline-light" aria-label="Gabay" @click="guideOpen = true"><i class="bi bi-question-circle"></i></button>
         <span class="badge bg-light text-primary d-none d-sm-inline" style="font-size: 0.65rem;">{{ auth.username }} · {{ ROLE_LABELS[auth.role] }}</span>
         <button class="btn btn-sm btn-outline-light" aria-label="Logout" @click="logout"><i class="bi bi-box-arrow-left"></i></button>
@@ -128,6 +130,7 @@ watch(() => route.path, () => { if (setupOn.value) setup.load().catch(() => {});
         </h6>
         <div class="d-flex align-items-center gap-3">
           <small class="text-muted">{{ today }}</small>
+          <NotificationBell />
           <button class="btn btn-sm btn-outline-primary" @click="guideOpen = true"><i class="bi bi-question-circle me-1"></i>Gabay</button>
         </div>
       </div>

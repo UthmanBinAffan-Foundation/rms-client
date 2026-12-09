@@ -60,7 +60,7 @@ function openNew() {
   const rice = auth.tenant?.enabledBusinessTypes?.includes("BIGASAN") && filters.category && catName(filters.category).toLowerCase().includes("bigas");
   Object.assign(form, {
     name: "", sku: "", category: filters.category || "", brand: "", riceVariety: "", aliases: "", barcodes: "",
-    baseCode: rice ? "kg" : "pc", baseLabel: rice ? "Kilo" : "Piraso", allowFraction: !!rice, reorderPoint: "",
+    baseCode: rice ? "kg" : "pc", baseLabel: rice ? "Kilo" : "Piraso", allowFraction: !!rice, reorderPoint: "", trackExpiry: false,
     base: blankUnit(), extra: [], active: true,
   });
   formErr.value = "";
@@ -78,7 +78,7 @@ function openEdit(p) {
     name: p.name, sku: p.sku || "", category: p.category || "", brand: p.brand || "", riceVariety: p.riceVariety || "",
     aliases: (p.aliases || []).join(", "), barcodes: (p.barcodes || []).join(", "),
     baseCode: p.baseUnit.code, baseLabel: p.baseUnit.label, allowFraction: p.allowFraction,
-    reorderPoint: p.reorderPointM ? inputM(p.reorderPointM) : "",
+    reorderPoint: p.reorderPointM ? inputM(p.reorderPointM) : "", trackExpiry: !!p.trackExpiry,
     base: toForm(base), extra: p.units.filter((u) => u.code !== p.baseUnit.code).map(toForm), active: p.active,
   });
   formErr.value = "";
@@ -117,6 +117,7 @@ async function save() {
       aliases: form.aliases, barcodes: form.barcodes,
       baseUnit: { code: form.baseCode, label: form.baseLabel }, allowFraction: form.allowFraction,
       reorderPoint: form.reorderPoint || "0",
+      ...(f.value.expiryTracking ? { trackExpiry: form.trackExpiry } : {}),
       units: [unit(form.base, true), ...form.extra.map((u) => unit(u, false))],
     };
     if (modal.value.id) await api.patch(`/products/${modal.value.id}`, body);
@@ -227,6 +228,47 @@ Sardinas 155g,SARD155,4800000000028,Delata,pc,25,case,48,1150,24`;
 
 const pages = computed(() => Math.max(1, Math.ceil(total.value / limit)));
 
+// ---------------------------------------------------------------------------
+// Variants (feature: productVariants) — bawat variant ay sariling produkto
+// ---------------------------------------------------------------------------
+const vModal = ref(null); // { src, group: [] }
+const vRows = ref([]);
+const vErr = ref("");
+const vBusy = ref(false);
+const blankVariant = () => ({ label: "", sku: "", price: "", barcode: "" });
+async function openVariants(p) {
+  vErr.value = "";
+  vRows.value = [blankVariant()];
+  const group = (await api.get(`/products/${p._id}/variants`)).data;
+  vModal.value = { src: p, group };
+}
+async function saveVariants() {
+  vBusy.value = true;
+  vErr.value = "";
+  try {
+    const variants = vRows.value.filter((v) => v.label.trim()).map((v) => ({ label: v.label, sku: v.sku, price: v.price === "" ? undefined : v.price, barcode: v.barcode }));
+    await api.post(`/products/${vModal.value.src._id}/variants`, { variants });
+    await openVariants(vModal.value.src);
+    await load();
+  } catch (e) {
+    vErr.value = errMsg(e);
+  } finally {
+    vBusy.value = false;
+  }
+}
+async function renameVariant(v) {
+  const label = window.prompt("Bagong label ng variant:", v.variantLabel);
+  if (!label || label === v.variantLabel) return;
+  try {
+    await api.patch(`/products/${v._id}/variant-label`, { label });
+    await openVariants(vModal.value.src);
+    await load();
+  } catch (e) {
+    vErr.value = errMsg(e);
+  }
+}
+const basePrice = (p) => p.units.find((u) => u.code === p.baseUnit.code)?.priceC || 0;
+
 onMounted(async () => {
   await loadCategories();
   await load(1);
@@ -273,7 +315,7 @@ onMounted(async () => {
             <tr v-else-if="!rows.length"><td colspan="6" class="text-center text-muted py-4">Walang produkto. Pindutin ang "Bagong Produkto" o mag-import ng CSV.</td></tr>
             <tr v-for="p in rows" v-else :key="p._id" :class="{ 'opacity-50': !p.active }">
               <td>
-                <div class="fw-semibold">{{ p.name }}</div>
+                <div class="fw-semibold">{{ p.name }}<span v-if="p.variantGroup" class="badge text-bg-info-subtle text-info-emphasis border ms-1 fw-normal" title="Bahagi ng variant group"><i class="bi bi-diagram-3"></i></span></div>
                 <div class="small text-muted">
                   <span v-if="p.sku">{{ p.sku }}</span>
                   <span v-if="p.riceVariety" class="ms-1 badge text-bg-light border">{{ p.riceVariety }}</span>
@@ -290,6 +332,7 @@ onMounted(async () => {
               <td class="text-end small">{{ p.reorderPointM ? `${fmtM(p.reorderPointM)} ${p.baseUnit.code}` : "—" }}</td>
               <td><span class="badge" :class="p.active ? 'text-bg-success' : 'text-bg-secondary'">{{ p.active ? "Active" : "Archived" }}</span></td>
               <td class="text-end text-nowrap">
+                <button v-if="f.productVariants" class="btn btn-sm btn-outline-secondary me-1" title="Variants (size, kulay…)" :aria-label="`Variants ng ${p.name}`" @click="openVariants(p)"><i class="bi bi-diagram-3"></i></button>
                 <button class="btn btn-sm btn-outline-primary" title="I-edit" @click="openEdit(p)"><i class="bi bi-pencil"></i></button>
               </td>
             </tr>
@@ -336,6 +379,12 @@ onMounted(async () => {
           <div class="form-check form-switch mb-1">
             <input id="pFrac" v-model="form.allowFraction" class="form-check-input" type="checkbox" />
             <label class="form-check-label small" for="pFrac">Pwedeng fraction (hal. 0.25 kg)</label>
+          </div>
+        </div>
+        <div v-if="f.expiryTracking" class="col-md-4">
+          <div class="form-check form-switch mb-1">
+            <input id="pExp" v-model="form.trackExpiry" class="form-check-input" type="checkbox" />
+            <label class="form-check-label small" for="pExp">May expiry (lot at petsa sa pag-receive)</label>
           </div>
         </div>
       </div>
@@ -406,6 +455,41 @@ onMounted(async () => {
     </AppModal>
 
     <!-- Categories -->
+    <!-- Variants -->
+    <AppModal v-if="vModal" :title="`Variants — ${vModal.src.variantBaseName || vModal.src.name}`" icon="bi-diagram-3" size="modal-lg" @close="vModal = null">
+      <div v-if="vErr" class="alert alert-danger py-2 small">{{ vErr }}</div>
+      <p class="small text-muted">Bawat variant (hal. size, kulay, flavor) ay sariling produkto: may sariling stock, presyo at barcode. Kinokopya ang category, units at presyo ng pinagmulan.</p>
+      <div class="table-responsive mb-3">
+        <table class="table table-sm align-middle small mb-0">
+          <thead><tr><th>Produkto</th><th>Label</th><th>SKU</th><th class="text-end">Presyo</th><th></th></tr></thead>
+          <tbody>
+            <tr v-for="v in vModal.group" :key="v._id" :class="{ 'opacity-50': !v.active }">
+              <td class="fw-semibold">{{ v.name }}</td>
+              <td>{{ v.variantLabel || "—" }}</td>
+              <td>{{ v.sku || "—" }}</td>
+              <td class="text-end">{{ pesoC(basePrice(v)) }}/{{ v.baseUnit.code }}</td>
+              <td class="text-end text-nowrap">
+                <button v-if="v.variantLabel" class="btn btn-sm btn-link p-0 me-2" @click="renameVariant(v)">Label</button>
+                <button class="btn btn-sm btn-link p-0" @click="vModal = null; openEdit(v)">I-edit</button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <h6 class="small fw-bold">Magdagdag ng variant</h6>
+      <div v-for="(v, i) in vRows" :key="i" class="row g-1 mb-1">
+        <div class="col-6 col-md-3"><input v-model="v.label" class="form-control form-control-sm" maxlength="40" placeholder="Label * (hal. 340ml)" :aria-label="`Label ng variant ${i + 1}`" /></div>
+        <div class="col-6 col-md-3"><input v-model="v.sku" class="form-control form-control-sm" maxlength="40" placeholder="SKU" :aria-label="`SKU ng variant ${i + 1}`" /></div>
+        <div class="col-6 col-md-3"><input v-model="v.price" type="number" min="0" step="0.01" class="form-control form-control-sm" :placeholder="`Presyo (${pesoC(basePrice(vModal.src))})`" :aria-label="`Presyo ng variant ${i + 1}`" /></div>
+        <div class="col-6 col-md-3"><input v-model="v.barcode" class="form-control form-control-sm" maxlength="40" placeholder="Barcode" :aria-label="`Barcode ng variant ${i + 1}`" /></div>
+      </div>
+      <button class="btn btn-sm btn-link px-0" @click="vRows.push(blankVariant())"><i class="bi bi-plus-lg me-1"></i>Isa pang linya</button>
+      <template #footer>
+        <button class="btn btn-secondary btn-sm" @click="vModal = null">Isara</button>
+        <button class="btn btn-primary btn-sm" :disabled="vBusy || !vRows.some((v) => v.label.trim())" @click="saveVariants">Idagdag ang variants</button>
+      </template>
+    </AppModal>
+
     <AppModal v-if="catModal" title="Categories" icon="bi-folder2" @close="catModal = false; load()">
       <div v-if="catErr" class="alert alert-danger py-2 small">{{ catErr }}</div>
       <div class="input-group input-group-sm mb-3">

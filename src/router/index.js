@@ -30,6 +30,7 @@ const routes = [
       { path: "inventory", name: "inventory", component: () => import("../views/inventory/InventoryView.vue"), meta: { menu: "inventory" } },
       { path: "stock-counts", name: "stock-counts", component: () => import("../views/inventory/StockCountsView.vue"), meta: { menu: "stockCounts" } },
       { path: "stock-counts/:id", name: "stock-count", component: () => import("../views/inventory/StockCountSheetView.vue"), meta: { menu: "stockCounts" } },
+      { path: "transfers", name: "transfers", component: () => import("../views/inventory/TransfersView.vue"), meta: { menu: "transfers" } },
       { path: "purchasing", name: "purchasing", component: () => import("../views/purchasing/PurchasingView.vue"), meta: { menu: "purchases" } },
       { path: "purchasing/:kind(gr|po|sr)/:id", name: "purchase-doc", component: () => import("../views/purchasing/PurchaseDocView.vue"), meta: { menu: "purchases" } },
       { path: "branches", name: "branches", component: () => import("../views/admin/BranchesView.vue"), meta: { menu: "branches" } },

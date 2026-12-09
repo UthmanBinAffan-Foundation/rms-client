@@ -91,6 +91,8 @@ export const GUIDE = {
       "Units at presyo: magdagdag ng mas malaking unit (sako, case, tali), ang laman nito, presyo at barcode.",
       "Reorder point: kapag umabot dito ang stock, lalabas sa Mababang stock.",
       "Import CSV: maraming produkto nang sabay.",
+      "Variants (kung naka-ON): pindutin ang icon na diagram sa produkto para gumawa ng size/kulay/flavor. Bawat variant ay may sariling stock, presyo at barcode.",
+      "May expiry (kung naka-ON ang Expiry tracking): hihingin ang lot at expiry date sa pag-receive.",
     ],
     tips: ["Bawal ang dobleng barcode.", "Archive (hindi delete) para manatili sa lumang benta at report."],
     byType: {
@@ -106,10 +108,22 @@ export const GUIDE = {
     steps: [
       "Opening: unang lagay ng stock, kasama ang puhunan kada unit.",
       "Adjust: Dagdag o Bawas, may dahilan (nasira, nawala, nagamit…).",
-      "Stock card: lahat ng galaw ng isang produkto.",
+      "Stock card: lahat ng galaw ng isang produkto (at ang mga batch kung may expiry).",
+      "Malapit mag-expire: listahan ng expired at mag-e-expire na batch. I-write off ang expired.",
     ],
-    tips: ["Para sa malakihang bilang, gamitin ang Stock Count.", "Hindi puwedeng bawasan nang lampas sa laman."],
+    tips: ["Para sa malakihang bilang, gamitin ang Stock Count.", "Hindi puwedeng bawasan nang lampas sa laman.", "Sa paglabas ng stock, inuuna ang walang petsa, tapos ang pinakamalapit mag-expire (FEFO)."],
     byType: { BIGASAN: ["Puwedeng ilagay ang opening sa sako, halimbawa 3 sako. Kusang magiging 150 kg."] },
+  },
+  transfers: {
+    title: "Transfers", roles: "admin",
+    intro: "Paglipat ng stock mula sa isang branch papunta sa iba.",
+    steps: [
+      "Bagong Transfer: mula, papunta, at ang mga produkto at dami.",
+      "Ipadala: babawasan ang stock ng pinagmulan (dala ang puhunan at batch).",
+      "Tanggapin: ilagay ang talagang dumating. Kapag kulang, kailangan ng paliwanag.",
+      "Kanselahin: kung naipadala na, ibabalik ang stock sa pinagmulan.",
+    ],
+    tips: ["Makikita sa bell ang mga transfer na paparating o hindi pa naipapadala."],
   },
   stockCounts: {
     title: "Stock Count", roles: "admin",

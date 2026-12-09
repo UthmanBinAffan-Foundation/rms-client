@@ -56,7 +56,7 @@ function fromDoc(d) {
     supplier: d.supplier || "", po: d.po || "", gr: d.gr || "", invoiceRef: d.invoiceRef || "",
     receivedDate: toDateInput(d.receivedDate) || today(), deliveryCharge: d.deliveryChargeC ? String(d.deliveryChargeC / 100) : "",
     expectedDate: toDateInput(d.expectedDate), notes: d.notes || "", reason: d.reason || "",
-    lines: d.lines.map((l) => ({ product: l.product, name: l.name, baseUnit: l.baseUnit, unit: l.unitCode, qty: String(l.qtyM / 1000), unitCost: String(l.unitCostC / 100) })),
+    lines: d.lines.map((l) => ({ product: l.product, name: l.name, baseUnit: l.baseUnit, unit: l.unitCode, qty: String(l.qtyM / 1000), unitCost: String(l.unitCostC / 100), lotNo: l.lotNo || "", expiryDate: l.expiryDate ? new Date(l.expiryDate).toISOString().slice(0, 10) : "" })),
   });
   // Ang deep watcher sa form ay tatakbo pa pagkatapos nito — i-reset pagkalipas
   nextTick(() => { dirty.value = false; });
@@ -94,6 +94,8 @@ watch(form, () => { if (!loading.value) dirty.value = true; }, { deep: true });
 // ------------------------------- Mga linya --------------------------------
 const unitsOf = (l) => products.value[String(l.product)]?.units || [];
 const unitOf = (l) => unitsOf(l).find((u) => u.code === l.unit);
+// GR: lot at expiry para sa produktong may expiry tracking
+const hasExpiry = (l) => kind.value === "gr" && !!auth.features.expiryTracking && !!products.value[String(l.product)]?.trackExpiry;
 const lineTotal = (l) => Math.round((Number(l.qty) || 0) * (Number(l.unitCost) || 0) * 100);
 const subtotal = computed(() => form.lines.reduce((a, l) => a + lineTotal(l), 0));
 const totalPreview = computed(() => subtotal.value + (kind.value === "gr" ? Math.round((Number(form.deliveryCharge) || 0) * 100) : 0));
@@ -110,7 +112,7 @@ async function addProduct(p) {
     const mc = kind.value === "sr" ? hint?.avgCostMC : hint?.lastCostMC || hint?.avgCostMC;
     if (mc) unitCost = String(Math.round((mc * unit.factorM) / 1e6) / 100);
   } catch { /* walang hint — ok lang */ }
-  form.lines.push({ product: p._id, name: p.name, baseUnit: p.baseUnit.code, unit: unit.code, qty: "", unitCost });
+  form.lines.push({ product: p._id, name: p.name, baseUnit: p.baseUnit.code, unit: unit.code, qty: "", unitCost, lotNo: "", expiryDate: "" });
 }
 // Pagpalit ng unit → i-convert ang cost kada unit
 function changeUnit(l, code) {
@@ -122,7 +124,7 @@ function changeUnit(l, code) {
 
 // ------------------------------- Pag-save --------------------------------
 const body = () => {
-  const lines = form.lines.map((l) => ({ product: l.product, unit: l.unit, qty: l.qty, unitCost: l.unitCost || "0" }));
+  const lines = form.lines.map((l) => ({ product: l.product, unit: l.unit, qty: l.qty, unitCost: l.unitCost || "0", ...(hasExpiry(l) ? { lotNo: l.lotNo, expiryDate: l.expiryDate } : {}) }));
   if (kind.value === "po") return { supplier: form.supplier, expectedDate: form.expectedDate || null, notes: form.notes, lines };
   if (kind.value === "gr") {
     return { ...(form.po ? {} : { supplier: form.supplier }), invoiceRef: form.invoiceRef, receivedDate: form.receivedDate, deliveryCharge: form.deliveryCharge || "0", notes: form.notes, lines };
@@ -292,6 +294,10 @@ onMounted(load);
                 <tr v-for="(l, i) in form.lines" :key="l.product">
                   <td class="fw-semibold small">{{ l.name }}
                     <div v-if="unitOf(l) && Number(l.qty) > 0 && unitOf(l).factorM !== 1000" class="fw-normal text-muted">= {{ fmtM(Math.round(Number(l.qty) * unitOf(l).factorM)) }} {{ l.baseUnit }}</div>
+                    <div v-if="hasExpiry(l)" class="d-flex gap-1 mt-1 fw-normal" style="min-width: 230px">
+                      <input v-model.trim="l.lotNo" class="form-control form-control-sm" maxlength="40" placeholder="Lot no." :disabled="!editable" :aria-label="`Lot ng ${l.name}`" />
+                      <input v-model="l.expiryDate" type="date" class="form-control form-control-sm" :disabled="!editable" :aria-label="`Expiry ng ${l.name}`" />
+                    </div>
                   </td>
                   <td><input v-model="l.qty" class="form-control form-control-sm" inputmode="decimal" :disabled="!editable" :aria-label="`Dami ng ${l.name}`" /></td>
                   <td>
