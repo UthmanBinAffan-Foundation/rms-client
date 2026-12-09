@@ -1,0 +1,423 @@
+<script setup>
+import { ref, reactive, computed, watch, onMounted, onBeforeUnmount, nextTick } from "vue";
+import api, { errMsg } from "../../services/api.js";
+import { useAuthStore } from "../../stores/auth.js";
+import { pesoC, fmtM, newKey } from "../../utils/qty.js";
+import { PAYMENT_LABELS } from "../../utils/labels.js";
+import { printElement } from "../../utils/print.js";
+import ProductPicker from "../../components/ProductPicker.vue";
+import AppModal from "../../components/AppModal.vue";
+import ApprovalFields from "../../components/ApprovalFields.vue";
+import ReceiptPaper from "../../components/ReceiptPaper.vue";
+import CustomerPicker from "../../components/CustomerPicker.vue";
+
+// ============================================================================
+// POS — scan/search, unit (sako/kg), fractional na dami, discount, split tender.
+// Ang presyo at kabuuan ay galing sa server (/sales/quote); display lang dito.
+// Ang cart ay naka-save sa browser (kada branch) para hindi mawala sa refresh.
+// ============================================================================
+
+const auth = useAuthStore();
+const branchId = computed(() => auth.activeBranch?.id || "");
+const CART_KEY = computed(() => `pos-cart:${auth.username}:${branchId.value}`);
+
+const session = ref(null);
+const otherBranch = ref(false);
+const loadingSession = ref(true);
+const sessionErr = ref("");
+const openForm = reactive({ float: "", busy: false, err: "" });
+
+const picker = ref(null);
+const cart = ref([]);
+const txnDiscount = ref("");
+const customer = ref(null);
+const quote = ref(null);
+const quoteErr = ref("");
+const quoting = ref(false);
+let quoteTimer;
+let quoteSeq = 0;
+
+const payModal = ref(false);
+const pay = reactive({ cash: "", credit: "", others: {}, busy: false, err: "", errDetails: null, needPin: false });
+const approval = reactive({ username: "", pin: "" });
+let lastAttempt = { key: "", body: "" };
+
+const done = ref(null); // { sale, receipt }
+const receiptEl = ref(null);
+
+const enabledNonCash = computed(() =>
+  (auth.settings.enabledPaymentMethods || []).filter((m) => m !== "CASH" && m !== "CREDIT")
+);
+const creditOn = computed(() => !!auth.features.customerCredit && (auth.settings.enabledPaymentMethods || []).includes("CREDIT"));
+const sellUnits = (p) => p.units.filter((u) => u.sell);
+const unitOf = (line) => line.product.units.find((u) => u.code === line.unit);
+
+// ------------------------------------------------------------------ shift
+async function loadSession() {
+  loadingSession.value = true;
+  sessionErr.value = "";
+  try {
+    const { data } = await api.get("/cash-sessions/current");
+    session.value = data.session;
+    otherBranch.value = !!data.otherBranch;
+  } catch (e) {
+    sessionErr.value = errMsg(e);
+  } finally {
+    loadingSession.value = false;
+  }
+}
+async function openShift() {
+  openForm.busy = true;
+  openForm.err = "";
+  try {
+    await api.post("/cash-sessions/open", { openingFloat: openForm.float || 0 });
+    await loadSession();
+    focusSearch();
+  } catch (e) {
+    openForm.err = errMsg(e);
+  } finally {
+    openForm.busy = false;
+  }
+}
+
+// ------------------------------------------------------------------ cart
+const slim = (p) => ({ _id: p._id, name: p.name, sku: p.sku, baseUnit: p.baseUnit, allowFraction: p.allowFraction, units: p.units });
+
+function addProduct(p, unitCode = null) {
+  const units = sellUnits(p);
+  if (!units.length) { quoteErr.value = `Hindi ibinebenta ang ${p.name}.`; return; }
+  const unit = units.find((u) => u.code === unitCode)?.code || units.find((u) => u.code === p.baseUnit.code)?.code || units[0].code;
+  const same = cart.value.find((l) => l.product._id === p._id && l.unit === unit && !l.discount);
+  if (same) same.qty = String(Math.round((Number(same.qty) || 0) * 1000 + 1000) / 1000);
+  else cart.value.push({ id: newKey(), product: slim(p), unit, qty: "1", discount: "" });
+  focusSearch();
+}
+const removeLine = (i) => cart.value.splice(i, 1);
+function clearCart() {
+  if (cart.value.length && !window.confirm("Burahin ang lahat ng nasa cart?")) return;
+  cart.value = [];
+  txnDiscount.value = "";
+  customer.value = null;
+  quote.value = null;
+  focusSearch();
+}
+const focusSearch = () => nextTick(() => picker.value?.focus());
+
+const cartBody = () => ({
+  lines: cart.value.map((l) => ({ product: l.product._id, unit: l.unit, qty: l.qty, discount: l.discount || undefined })),
+  discount: txnDiscount.value || undefined,
+});
+
+async function runQuote() {
+  const seq = ++quoteSeq;
+  if (!cart.value.length) { quote.value = null; quoteErr.value = ""; return; }
+  quoting.value = true;
+  try {
+    const { data } = await api.post("/sales/quote", cartBody());
+    if (seq !== quoteSeq) return;
+    quote.value = data;
+    quoteErr.value = "";
+  } catch (e) {
+    if (seq !== quoteSeq) return;
+    quoteErr.value = errMsg(e);
+  } finally {
+    if (seq === quoteSeq) quoting.value = false;
+  }
+}
+
+watch([cart, txnDiscount, customer], () => {
+  localStorage.setItem(CART_KEY.value, JSON.stringify({ cart: cart.value, txnDiscount: txnDiscount.value, customer: customer.value }));
+  clearTimeout(quoteTimer);
+  quoteTimer = setTimeout(runQuote, 250);
+}, { deep: true });
+
+const ql = (i) => (quote.value && quote.value.lines.length === cart.value.length ? quote.value.lines[i] : null);
+const totalC = computed(() => quote.value?.totalC || 0);
+const itemCount = computed(() => cart.value.length);
+
+// ------------------------------------------------------------------ pay
+const creditC = computed(() => (customer.value && creditOn.value ? Math.round((Number(pay.credit) || 0) * 100) : 0));
+const nonCashC = computed(() => Object.entries(pay.others).reduce((a, [, o]) => a + Math.round((Number(o.amount) || 0) * 100), 0) + creditC.value);
+const cashNeededC = computed(() => Math.max(0, totalC.value - nonCashC.value));
+const cashC = computed(() => Math.round((Number(pay.cash) || 0) * 100));
+const changeC = computed(() => Math.max(0, cashC.value - cashNeededC.value));
+const shortC = computed(() => Math.max(0, cashNeededC.value - cashC.value));
+const quickCash = computed(() => {
+  const need = cashNeededC.value / 100;
+  const set = new Set([need]);
+  for (const step of [20, 50, 100, 500, 1000]) set.add(Math.ceil(need / step) * step);
+  return [...set].filter((v) => v > 0).sort((a, b) => a - b).slice(0, 5);
+});
+const needsApproval = computed(() => (!!quote.value?.needsApproval || pay.needPin) && !auth.isAdmin);
+const creditRoomC = computed(() => (customer.value ? Math.max(0, customer.value.creditLimitC - customer.value.balanceC) : 0));
+
+async function openPay() {
+  if (!cart.value.length || payModal.value) return;
+  await runQuote();
+  if (quoteErr.value || !quote.value) return;
+  pay.cash = "";
+  pay.credit = "";
+  pay.needPin = false;
+  pay.others = Object.fromEntries(enabledNonCash.value.map((m) => [m, { amount: "", reference: "" }]));
+  pay.err = "";
+  pay.errDetails = null;
+  payModal.value = true;
+  nextTick(() => document.getElementById("payCash")?.focus());
+}
+
+async function complete() {
+  pay.busy = true;
+  pay.err = "";
+  pay.errDetails = null;
+  const payments = [];
+  for (const [method, o] of Object.entries(pay.others)) {
+    if (Number(o.amount) > 0) payments.push({ method, amount: o.amount, reference: o.reference });
+  }
+  if (creditC.value > 0) payments.push({ method: "CREDIT", amount: pay.credit });
+  if (cashNeededC.value > 0) payments.push({ method: "CASH", amount: pay.cash || "0" });
+  const body = { ...cartBody(), customer: customer.value?._id || undefined, payments, ...(needsApproval.value ? { approval: { ...approval } } : {}) };
+  // Parehong laman (hal. retry pagkatapos mawalan ng internet) → parehong key → hindi madodoble
+  const json = JSON.stringify(body);
+  const key = lastAttempt.body === json ? lastAttempt.key : newKey();
+  lastAttempt = { key, body: json };
+  try {
+    const { data } = await api.post("/sales/complete", body, { headers: { "Idempotency-Key": key } });
+    lastAttempt = { key: "", body: "" };
+    const full = await api.get(`/sales/${data.sale._id}`).catch(() => null);
+    done.value = { sale: data.sale, receipt: full?.data.receipt || { width: 58 } };
+    payModal.value = false;
+    cart.value = [];
+    txnDiscount.value = "";
+    customer.value = null;
+    quote.value = null;
+    approval.pin = "";
+    api.get("/cash-sessions/current").then((r) => { if (r.data.session) session.value = r.data.session; }).catch(() => {});
+  } catch (e) {
+    pay.err = errMsg(e);
+    const d = e.response?.data;
+    if (d?.code === "INSUFFICIENT_STOCK" && d.details) {
+      const line = cart.value.find((l) => l.product._id === d.details.product);
+      pay.errDetails = line ? `${line.product.name}: ${fmtM(d.details.availableM)} ${line.product.baseUnit.code} na lang ang stock.` : null;
+    }
+    if (d?.code === "APPROVAL_REQUIRED") pay.needPin = true;
+    if (d?.code === "NO_OPEN_SESSION" || d?.code === "SESSION_CLOSED") { payModal.value = false; loadSession(); }
+  } finally {
+    pay.busy = false;
+  }
+}
+
+function newSale() {
+  done.value = null;
+  focusSearch();
+}
+const printReceipt = () => printElement(receiptEl.value?.$el, done.value?.receipt?.width || 58);
+
+// ------------------------------------------------------------------ keyboard
+function onKey(e) {
+  if (e.key === "F2") { e.preventDefault(); focusSearch(); }
+  if (e.key === "F9" && !done.value) { e.preventDefault(); openPay(); }
+  if (e.key === "Enter" && payModal.value && !pay.busy && (e.ctrlKey || e.target?.id === "payCash")) { e.preventDefault(); complete(); }
+  if (e.key === "Enter" && done.value && !payModal.value) { e.preventDefault(); newSale(); }
+}
+
+onMounted(async () => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(CART_KEY.value) || "null");
+    if (saved?.cart?.length) { cart.value = saved.cart; txnDiscount.value = saved.txnDiscount || ""; customer.value = saved.customer || null; }
+  } catch { /* sira ang naka-save → wala */ }
+  window.addEventListener("keydown", onKey);
+  await loadSession();
+  if (session.value) focusSearch();
+});
+onBeforeUnmount(() => {
+  window.removeEventListener("keydown", onKey);
+  clearTimeout(quoteTimer);
+});
+</script>
+
+<template>
+  <div>
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+      <h5 class="fw-bold mb-0"><i class="bi bi-cart-check me-2"></i>POS</h5>
+      <span class="badge text-bg-light border"><i class="bi bi-geo-alt me-1"></i>{{ auth.activeBranch?.name }}</span>
+      <span v-if="session" class="badge text-bg-success-subtle text-success-emphasis border border-success-subtle">
+        <i class="bi bi-cash-coin me-1"></i>Bukas ang shift · {{ session.summary.salesCount }} benta
+      </span>
+      <div class="ms-auto d-flex gap-2">
+        <router-link to="/sales" class="btn btn-outline-secondary btn-sm"><i class="bi bi-receipt-cutoff me-1"></i>Sales</router-link>
+        <router-link to="/shift" class="btn btn-outline-secondary btn-sm"><i class="bi bi-cash-coin me-1"></i>Shift</router-link>
+      </div>
+    </div>
+
+    <div v-if="loadingSession" class="text-center text-muted py-5"><span class="spinner-border spinner-border-sm me-2"></span>Naglo-load…</div>
+    <div v-else-if="sessionErr" class="alert alert-danger">{{ sessionErr }}</div>
+
+    <!-- Walang bukas na shift -->
+    <div v-else-if="!session" class="row justify-content-center">
+      <div class="col-md-6 col-lg-4">
+        <div class="card border-0 shadow-sm rounded-4">
+          <div class="card-body p-4">
+            <h6 class="fw-bold"><i class="bi bi-door-open me-2"></i>Mag-open ng shift</h6>
+            <p class="small text-muted">Ilagay ang barya / pera na nasa drawer bago magsimula (opening float).</p>
+            <form @submit.prevent="openShift">
+              <label class="form-label small fw-semibold" for="openFloat">Opening float (₱)</label>
+              <input id="openFloat" v-model="openForm.float" type="number" min="0" step="0.01" class="form-control form-control-lg mb-2" placeholder="0.00" />
+              <div v-if="openForm.err" class="alert alert-danger small py-2">{{ openForm.err }}</div>
+              <button class="btn btn-primary w-100" :disabled="openForm.busy">
+                <span v-if="openForm.busy" class="spinner-border spinner-border-sm me-2"></span>Open Shift
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div v-else-if="otherBranch" class="alert alert-warning">
+      Bukas ang shift mo sa ibang branch. Lumipat doon o isara muna ang shift na iyon sa <router-link to="/shift">Cash Shift</router-link>.
+    </div>
+
+    <!-- POS -->
+    <div v-else class="row g-3">
+      <div class="col-lg-8">
+        <div class="card border-0 shadow-sm rounded-4">
+          <div class="card-body p-3">
+            <ProductPicker ref="picker" scan size="lg" placeholder="I-scan ang barcode o hanapin ang produkto… (F2)" @select="addProduct" />
+            <div class="table-responsive mt-3">
+              <table class="table table-sm align-middle mb-0">
+                <thead class="small text-muted">
+                  <tr><th>Produkto</th><th style="width: 130px">Unit</th><th style="width: 110px">Dami</th><th class="text-end">Presyo</th><th style="width: 95px">Disc ₱</th><th class="text-end">Total</th><th></th></tr>
+                </thead>
+                <tbody>
+                  <tr v-if="!cart.length"><td colspan="7" class="text-center text-muted py-5"><i class="bi bi-upc-scan fs-3 d-block mb-1"></i>Walang laman. Mag-scan o mag-search ng produkto.</td></tr>
+                  <tr v-for="(l, i) in cart" :key="l.id">
+                    <td>
+                      <div class="fw-semibold">{{ l.product.name }}</div>
+                      <div v-if="ql(i)?.wholesale" class="small text-success"><i class="bi bi-tags me-1"></i>Wholesale na presyo</div>
+                    </td>
+                    <td>
+                      <select v-model="l.unit" class="form-select form-select-sm" :aria-label="`Unit ng ${l.product.name}`">
+                        <option v-for="u in sellUnits(l.product)" :key="u.code" :value="u.code">{{ u.label || u.code }}</option>
+                      </select>
+                    </td>
+                    <td>
+                      <input
+                        v-model="l.qty" type="number" min="0" class="form-control form-control-sm"
+                        :step="l.product.allowFraction ? '0.001' : '1'" :aria-label="`Dami ng ${l.product.name}`"
+                      />
+                      <div v-if="unitOf(l)?.factorM > 1000" class="small text-muted">= {{ fmtM(Math.round((Number(l.qty) || 0) * unitOf(l).factorM)) }} {{ l.product.baseUnit.code }}</div>
+                    </td>
+                    <td class="text-end small">{{ ql(i) ? pesoC(ql(i).priceC) : "—" }}</td>
+                    <td><input v-model="l.discount" type="number" min="0" step="0.01" class="form-control form-control-sm" placeholder="0" :aria-label="`Discount ng ${l.product.name}`" /></td>
+                    <td class="text-end fw-semibold">{{ ql(i) ? pesoC(ql(i).lineTotalC) : "—" }}</td>
+                    <td class="text-end"><button class="btn btn-link btn-sm text-danger p-0" :aria-label="`Tanggalin ang ${l.product.name}`" @click="removeLine(i)"><i class="bi bi-x-circle"></i></button></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-lg-4">
+        <div class="card border-0 shadow-sm rounded-4 pos-summary">
+          <div class="card-body p-3">
+            <CustomerPicker v-model="customer" class="mb-3" />
+            <div class="d-flex justify-content-between small"><span class="text-muted">Items</span><span>{{ itemCount }}</span></div>
+            <div class="d-flex justify-content-between small"><span class="text-muted">Gross</span><span>{{ pesoC(quote?.grossC) }}</span></div>
+            <div v-if="quote?.lineDiscountC" class="d-flex justify-content-between small"><span class="text-muted">Discount sa items</span><span>-{{ pesoC(quote.lineDiscountC) }}</span></div>
+            <div class="d-flex align-items-center justify-content-between small mt-2 gap-2">
+              <label class="text-muted text-nowrap" for="txnDisc">Discount (₱)</label>
+              <input id="txnDisc" v-model="txnDiscount" type="number" min="0" step="0.01" class="form-control form-control-sm text-end" style="max-width: 120px" placeholder="0" />
+            </div>
+            <div v-if="quote?.needsApproval && !auth.isAdmin" class="small text-warning-emphasis mt-1">
+              <i class="bi bi-shield-lock me-1"></i>Lampas sa {{ auth.settings.cashierMaxDiscountPct || 0 }}% — kailangan ng Admin PIN.
+            </div>
+            <hr />
+            <div class="d-flex justify-content-between align-items-baseline">
+              <span class="fw-semibold">TOTAL</span>
+              <span class="display-6 fw-bold text-primary">{{ pesoC(totalC) }}</span>
+            </div>
+            <div v-if="quoteErr" class="alert alert-danger small py-2 mt-2 mb-0">{{ quoteErr }}</div>
+            <button class="btn btn-success btn-lg w-100 mt-3" :disabled="!cart.length || !!quoteErr || quoting" @click="openPay">
+              <i class="bi bi-cash-stack me-2"></i>Bayad (F9)
+            </button>
+            <button class="btn btn-outline-danger btn-sm w-100 mt-2" :disabled="!cart.length" @click="clearCart"><i class="bi bi-trash me-1"></i>Burahin ang cart</button>
+            <div class="small text-muted mt-3"><kbd>F2</kbd> search · <kbd>F9</kbd> bayad · <kbd>Enter</kbd> kumpirmahin</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bayad -->
+    <AppModal v-if="payModal" title="Bayad" icon="bi-cash-stack" @close="payModal = false">
+      <div class="text-center mb-3">
+        <div class="small text-muted">Kabuuan</div>
+        <div class="display-6 fw-bold">{{ pesoC(totalC) }}</div>
+      </div>
+      <div v-for="m in enabledNonCash" :key="m" class="row g-2 mb-2">
+        <div class="col-5">
+          <label class="form-label small mb-0" :for="`pay${m}`">{{ PAYMENT_LABELS[m] || m }} (₱)</label>
+          <input :id="`pay${m}`" v-model="pay.others[m].amount" type="number" min="0" step="0.01" class="form-control form-control-sm" placeholder="0" />
+        </div>
+        <div class="col-7">
+          <label class="form-label small mb-0" :for="`ref${m}`">Reference no.</label>
+          <input :id="`ref${m}`" v-model.trim="pay.others[m].reference" class="form-control form-control-sm" :disabled="!(Number(pay.others[m].amount) > 0)" />
+        </div>
+      </div>
+      <div v-if="creditOn && customer" class="row g-2 mb-2">
+        <div class="col-5">
+          <label class="form-label small mb-0" for="payCredit">Utang (₱)</label>
+          <input id="payCredit" v-model="pay.credit" type="number" min="0" step="0.01" class="form-control form-control-sm" placeholder="0" />
+        </div>
+        <div class="col-7 small text-muted d-flex align-items-end">
+          <span>
+            {{ customer.name }} · utang {{ pesoC(customer.balanceC) }} ·
+            <span v-if="customer.creditLimitC">pwede pa {{ pesoC(creditRoomC) }}</span><span v-else class="text-danger">bawal mag-utang</span>
+            <button type="button" class="btn btn-link btn-sm p-0 ms-1" @click="pay.credit = String(Math.max(0, totalC - (nonCashC - creditC)) / 100)">lahat</button>
+          </span>
+        </div>
+      </div>
+      <div v-if="cashNeededC > 0" class="mt-2">
+        <label class="form-label small fw-semibold mb-1" for="payCash">Cash na inabot (₱) — kailangan {{ pesoC(cashNeededC) }}</label>
+        <input id="payCash" v-model="pay.cash" type="number" min="0" step="0.01" class="form-control form-control-lg" placeholder="0.00" />
+        <div class="d-flex flex-wrap gap-1 mt-2">
+          <button v-for="v in quickCash" :key="v" type="button" class="btn btn-outline-secondary btn-sm" @click="pay.cash = String(v)">₱{{ v.toLocaleString("en-PH") }}</button>
+        </div>
+        <div class="d-flex justify-content-between mt-3 fs-5">
+          <span>Sukli</span>
+          <span class="fw-bold" :class="shortC ? 'text-danger' : 'text-success'">{{ shortC ? `Kulang ${pesoC(shortC)}` : pesoC(changeC) }}</span>
+        </div>
+      </div>
+      <div v-else class="alert alert-success small py-2 mt-2">Bayad na lahat (non-cash / utang).</div>
+      <ApprovalFields v-if="needsApproval" v-model="approval" class="mt-3" :label="pay.needPin ? 'Lampas sa credit limit — kailangan ng Admin PIN' : `Discount na ${pesoC(quote.totalDiscountC)} — kailangan ng Admin PIN`" />
+      <div v-if="pay.err" class="alert alert-danger small py-2 mt-3 mb-0">{{ pay.err }}<div v-if="pay.errDetails" class="fw-semibold">{{ pay.errDetails }}</div></div>
+      <template #footer>
+        <button class="btn btn-light" @click="payModal = false">Bumalik</button>
+        <button class="btn btn-success" :disabled="pay.busy || shortC > 0 || nonCashC > totalC" @click="complete">
+          <span v-if="pay.busy" class="spinner-border spinner-border-sm me-2"></span>Tapusin ang benta
+        </button>
+      </template>
+    </AppModal>
+
+    <!-- Tapos na -->
+    <AppModal v-if="done" title="Tapos ang benta" icon="bi-check-circle" @close="newSale">
+      <div class="text-center mb-3">
+        <div class="small text-muted">Sukli</div>
+        <div class="display-5 fw-bold text-success">{{ pesoC(done.sale.changeC) }}</div>
+        <div class="small text-muted">{{ done.sale.saleNo }} · {{ pesoC(done.sale.totalC) }}</div>
+      </div>
+      <div class="border rounded-3 bg-light py-2 receipt-preview">
+        <ReceiptPaper ref="receiptEl" :sale="done.sale" :receipt="done.receipt" />
+      </div>
+      <template #footer>
+        <button class="btn btn-outline-primary" @click="printReceipt"><i class="bi bi-printer me-1"></i>I-print</button>
+        <button class="btn btn-primary" @click="newSale"><i class="bi bi-plus-lg me-1"></i>Bagong benta (Enter)</button>
+      </template>
+    </AppModal>
+  </div>
+</template>
+
+<style scoped>
+.pos-summary { position: sticky; top: 1rem; }
+.receipt-preview { max-height: 45vh; overflow-y: auto; }
+</style>

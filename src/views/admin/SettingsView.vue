@@ -1,0 +1,163 @@
+<script setup>
+import { ref, reactive, onMounted } from "vue";
+import api, { errMsg } from "../../services/api.js";
+import { useAuthStore } from "../../stores/auth.js";
+import { BUSINESS_TYPES, FEATURE_LABELS, PAYMENT_LABELS } from "../../utils/labels.js";
+
+const auth = useAuthStore();
+const loading = ref(true);
+const error = ref("");
+const saved = ref(false);
+const busy = ref(false);
+const options = ref({ featureKeys: [], paymentMethods: [] });
+const limits = ref(null);
+const form = reactive({
+  profile: { businessName: "", ownerName: "", address: "", contactNumber: "", email: "" },
+  enabledBusinessTypes: [], primaryBusinessType: "",
+  features: {}, allowNegativeStock: false, enabledPaymentMethods: [],
+  cashierMaxDiscountPct: 0, creditLimitPolicy: "BLOCK", cashierCanPayout: false,
+});
+
+async function load() {
+  loading.value = true;
+  try {
+    const { data } = await api.get("/settings");
+    options.value = data.options;
+    limits.value = data.tenant.limits;
+    for (const k of Object.keys(form.profile)) form.profile[k] = data.tenant[k] || "";
+    form.enabledBusinessTypes = [...data.tenant.enabledBusinessTypes];
+    form.primaryBusinessType = data.tenant.primaryBusinessType || "";
+    form.features = { ...data.settings.features };
+    for (const k of ["allowNegativeStock", "enabledPaymentMethods", "cashierMaxDiscountPct", "creditLimitPolicy", "cashierCanPayout"]) form[k] = data.settings[k];
+  } catch (e) {
+    error.value = errMsg(e);
+  } finally {
+    loading.value = false;
+  }
+}
+
+// Pagpalit ng business types → i-suggest ang default features (hindi pinipilit)
+async function applyDefaults() {
+  if (!confirm("Palitan ang feature toggles ayon sa default ng mga piniling business type?")) return;
+  const { data } = await api.get("/settings/feature-defaults", { params: { types: form.enabledBusinessTypes.join(",") } });
+  form.features = { ...data };
+}
+
+async function save() {
+  busy.value = true;
+  error.value = "";
+  saved.value = false;
+  if (form.allowNegativeStock && !confirm("Payagan ang negative stock? Makakabenta kahit kulang ang stock (naka-record sa audit log).")) {
+    form.allowNegativeStock = false;
+  }
+  try {
+    await api.patch("/settings", form);
+    await auth.refreshMe();
+    saved.value = true;
+  } catch (e) {
+    error.value = errMsg(e);
+  } finally {
+    busy.value = false;
+  }
+}
+
+onMounted(load);
+</script>
+
+<template>
+  <div style="max-width: 860px;">
+    <h5 class="fw-bold mb-3"><i class="bi bi-gear me-2"></i>Settings</h5>
+    <div v-if="loading" class="text-center py-5"><span class="spinner-border"></span></div>
+    <template v-else>
+      <div v-if="error" class="alert alert-danger small">{{ error }}</div>
+      <div v-if="saved" class="alert alert-success small py-2"><i class="bi bi-check-circle me-1"></i>Na-save.</div>
+
+      <div class="card border-0 shadow-sm mb-3">
+        <div class="card-body">
+          <h6 class="fw-bold">Profile ng negosyo</h6>
+          <div class="row g-2">
+            <div class="col-md-6"><label class="form-label small" for="sBiz">Pangalan *</label><input id="sBiz" v-model="form.profile.businessName" class="form-control form-control-sm" maxlength="120" /></div>
+            <div class="col-md-6"><label class="form-label small" for="sOwner">May-ari</label><input id="sOwner" v-model="form.profile.ownerName" class="form-control form-control-sm" maxlength="120" /></div>
+            <div class="col-md-6"><label class="form-label small" for="sContact">Contact</label><input id="sContact" v-model="form.profile.contactNumber" class="form-control form-control-sm" maxlength="30" /></div>
+            <div class="col-md-6"><label class="form-label small" for="sEmail">Email</label><input id="sEmail" v-model="form.profile.email" type="email" class="form-control form-control-sm" maxlength="120" /></div>
+            <div class="col-12"><label class="form-label small" for="sAddr">Address</label><input id="sAddr" v-model="form.profile.address" class="form-control form-control-sm" maxlength="200" /></div>
+          </div>
+          <div v-if="limits" class="small text-muted mt-2">
+            Limit ng plan: {{ limits.branches || "walang limit" }} branch · {{ limits.users || "walang limit" }} active users · {{ limits.products || "walang limit" }} products
+          </div>
+        </div>
+      </div>
+
+      <div class="card border-0 shadow-sm mb-3">
+        <div class="card-body">
+          <h6 class="fw-bold">Uri ng negosyo</h6>
+          <div class="d-flex flex-wrap gap-2 mb-2">
+            <label v-for="bt in BUSINESS_TYPES" :key="bt.key" class="btn btn-sm" :class="form.enabledBusinessTypes.includes(bt.key) ? 'btn-primary' : 'btn-outline-secondary'">
+              <input v-model="form.enabledBusinessTypes" type="checkbox" class="d-none" :value="bt.key" /><i :class="['bi', bt.icon, 'me-1']"></i>{{ bt.label }}
+            </label>
+          </div>
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <label class="small" for="sPrimary">Pangunahin:</label>
+            <select id="sPrimary" v-model="form.primaryBusinessType" class="form-select form-select-sm w-auto">
+              <option v-for="k in form.enabledBusinessTypes" :key="k" :value="k">{{ BUSINESS_TYPES.find((b) => b.key === k)?.label }}</option>
+            </select>
+            <button class="btn btn-sm btn-outline-primary ms-auto" :disabled="!form.enabledBusinessTypes.length" @click="applyDefaults">
+              <i class="bi bi-magic me-1"></i>Gamitin ang default features
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card border-0 shadow-sm mb-3">
+        <div class="card-body">
+          <h6 class="fw-bold">Features</h6>
+          <div class="row">
+            <div v-for="k in options.featureKeys" :key="k" class="col-md-6">
+              <div class="form-check form-switch">
+                <input :id="`f-${k}`" v-model="form.features[k]" class="form-check-input" type="checkbox" />
+                <label class="form-check-label small" :for="`f-${k}`">{{ FEATURE_LABELS[k] || k }}</label>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card border-0 shadow-sm mb-3">
+        <div class="card-body">
+          <h6 class="fw-bold">POS at payments</h6>
+          <div class="mb-2 small fw-semibold">Payment methods</div>
+          <div class="d-flex flex-wrap gap-3 mb-3">
+            <div v-for="m in options.paymentMethods" :key="m" class="form-check">
+              <input :id="`pm-${m}`" v-model="form.enabledPaymentMethods" class="form-check-input" type="checkbox" :value="m" :disabled="m === 'CASH'" />
+              <label class="form-check-label small" :for="`pm-${m}`">{{ PAYMENT_LABELS[m] }}</label>
+            </div>
+          </div>
+          <div class="row g-2">
+            <div class="col-md-6">
+              <label class="form-label small" for="sDisc">Max discount ng cashier nang walang Admin PIN (%)</label>
+              <input id="sDisc" v-model.number="form.cashierMaxDiscountPct" type="number" min="0" max="100" step="0.5" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small" for="sCredit">Lampas sa credit limit</label>
+              <select id="sCredit" v-model="form.creditLimitPolicy" class="form-select form-select-sm">
+                <option value="BLOCK">Bawal</option><option value="WARN">Pwede kapag may Admin PIN</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-check form-switch mt-3">
+            <input id="sPayout" v-model="form.cashierCanPayout" class="form-check-input" type="checkbox" />
+            <label class="form-check-label small" for="sPayout">Pwedeng mag-cash-out/payout ang cashier sa sariling shift</label>
+          </div>
+          <div class="form-check form-switch mt-2">
+            <input id="sNeg" v-model="form.allowNegativeStock" class="form-check-input" type="checkbox" />
+            <label class="form-check-label small" for="sNeg">Payagan ang negative stock <span class="text-danger">(hindi inirerekomenda)</span></label>
+          </div>
+        </div>
+      </div>
+
+      <button class="btn btn-primary" :disabled="busy || !form.enabledBusinessTypes.length" @click="save">
+        <span v-if="busy" class="spinner-border spinner-border-sm me-1"></span>I-save ang Settings
+      </button>
+    </template>
+  </div>
+</template>
