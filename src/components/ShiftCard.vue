@@ -1,6 +1,7 @@
 <script setup>
 import { ref, reactive, computed } from "vue";
 import api, { errMsg } from "../services/api.js";
+import { offline, flushQueue } from "../offline/index.js";
 import { useAuthStore } from "../stores/auth.js";
 import { pesoC } from "../utils/qty.js";
 import { PAYMENT_LABELS, CASH_MOVEMENT_LABELS } from "../utils/labels.js";
@@ -43,6 +44,20 @@ async function addMovement() {
 async function closeShift() {
   close.busy = true;
   close.err = "";
+  // Ipadala muna ang offline na benta ng shift na ito (para tama ang expected cash)
+  const mine = () => offline.items.filter((i) => i.status === "PENDING" && i.body?.offline?.session === props.shift._id).length;
+  if (mine()) {
+    await flushQueue();
+    if (mine()) {
+      close.err = `May ${mine()} offline na benta pa ang shift na ito na hindi naipapadala. Kumonekta sa internet at subukan ulit.`;
+      close.busy = false;
+      return;
+    }
+    close.err = "Naipadala ang mga offline na benta. Tingnan ulit ang expected cash bago isara.";
+    close.busy = false;
+    emit("changed", "synced");
+    return;
+  }
   try {
     await api.post(`/cash-sessions/${props.shift._id}/close`, { counted: close.counted, varianceReason: close.reason });
     close.show = false;

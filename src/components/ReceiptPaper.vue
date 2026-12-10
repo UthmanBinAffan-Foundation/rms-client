@@ -22,6 +22,7 @@ const width = computed(() => (props.receipt.width === 80 ? "80mm" : "58mm"));
     <div class="rule"></div>
     <div class="d-flex flex-wrap justify-content-between column-gap-2"><span>{{ sale.saleNo }}</span><span>{{ when }}</span></div>
     <div>Cashier: {{ sale.cashierName }}</div>
+    <div v-if="sale.offline && !sale._id" class="text-center fw-bold">*** OFFLINE — pansamantalang no. ***</div>
     <div v-if="sale.customerName">Customer: {{ sale.customerName }}</div>
     <div v-if="reprint" class="text-center fw-bold">*** REPRINT ***</div>
     <div v-if="sale.status === 'VOIDED'" class="text-center fw-bold">*** VOIDED ***</div>

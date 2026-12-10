@@ -1,5 +1,6 @@
 import axios from "axios";
 import { sessionState } from "../utils/sessionState.js";
+import { markNetwork } from "../offline/index.js";
 
 export const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
 
@@ -17,8 +18,11 @@ api.interceptors.request.use((config) => {
 
 // --- Response: 401 → re-login banner; 402 → Billing; 403 TENANT_SUSPENDED → lock
 api.interceptors.response.use(
-  (res) => res,
+  (res) => { markNetwork(true); return res; },
   (err) => {
+    // Walang sagot (hindi cancel) → offline
+    if (!err.response && err.code !== "ERR_CANCELED") markNetwork(false);
+    else if (err.response) markNetwork(true);
     const status = err.response?.status;
     const code = err.response?.data?.code;
     if (status === 401 && localStorage.getItem("token")) sessionState.expired = true;

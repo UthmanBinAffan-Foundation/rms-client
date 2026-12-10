@@ -1,6 +1,7 @@
 <script setup>
 import { ref, watch } from "vue";
 import api from "../services/api.js";
+import { offline, searchLocal, lookupLocal } from "../offline/index.js";
 
 // Search box ng produkto (pangalan, SKU o barcode). Enter sa eksaktong barcode → piliin agad.
 // scan=true → ang Enter ay susubok muna ng eksaktong barcode/SKU (hal. barcode scanner), saka ang search
@@ -8,6 +9,8 @@ const props = defineProps({
   placeholder: { type: String, default: "Magdagdag ng produkto (pangalan, SKU o barcode)…" },
   scan: { type: Boolean, default: false },
   size: { type: String, default: "sm" },
+  // POS: kapag offline, sa lokal na catalog maghahanap
+  offlineOk: { type: Boolean, default: false },
 });
 const emit = defineEmits(["select"]);
 
@@ -21,12 +24,22 @@ watch(q, (v) => {
   clearTimeout(timer);
   if (!v.trim()) { results.value = []; open.value = false; return; }
   timer = setTimeout(async () => {
-    const { data } = await api.get("/products", { params: { search: v.trim(), limit: 10 } });
-    results.value = data.rows;
+    results.value = await search(v.trim());
     active.value = 0;
     open.value = true;
   }, 200);
 });
+
+const useLocal = () => props.offlineOk && !offline.online;
+async function search(text) {
+  if (useLocal()) return searchLocal(text);
+  try {
+    return (await api.get("/products", { params: { search: text, limit: 10 } })).data.rows;
+  } catch (e) {
+    if (props.offlineOk && !e.response) return searchLocal(text);
+    return [];
+  }
+}
 
 const input = ref(null);
 defineExpose({ focus: () => input.value?.focus() });
@@ -42,18 +55,25 @@ async function onEnter() {
   const code = q.value.trim();
   if (props.scan && code) {
     clearTimeout(timer);
-    try {
-      const { data } = await api.get("/products/lookup", { params: { code } });
-      return pick(data.product, data.unit);
-    } catch {
-      // hindi barcode → gamitin ang resulta ng search
+    if (useLocal()) {
+      const hit = lookupLocal(code);
+      if (hit) return pick(hit.product, hit.unit);
+    } else {
+      try {
+        const { data } = await api.get("/products/lookup", { params: { code } });
+        return pick(data.product, data.unit);
+      } catch (e) {
+        // walang internet → lokal; hindi barcode → gamitin ang resulta ng search
+        const hit = props.offlineOk && !e.response ? lookupLocal(code) : null;
+        if (hit) return pick(hit.product, hit.unit);
+      }
     }
     if (!results.value.length) {
-      const { data } = await api.get("/products", { params: { search: code, limit: 10 } });
-      results.value = data.rows;
+      const rows = await search(code);
+      results.value = rows;
       active.value = 0;
       open.value = true;
-      if (data.rows.length === 1) return pick(data.rows[0]);
+      if (rows.length === 1) return pick(rows[0]);
       return;
     }
   }

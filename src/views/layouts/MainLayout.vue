@@ -8,6 +8,8 @@ import SidebarNav from "../../components/SidebarNav.vue";
 import ChangePasswordModal from "../../components/ChangePasswordModal.vue";
 import InstallGuide from "../../components/InstallGuide.vue";
 import NotificationBell from "../../components/NotificationBell.vue";
+import OfflineStatus from "../../components/OfflineStatus.vue";
+import { offline, startOffline } from "../../offline/index.js";
 import { canInstall, manualInstall, installGuideOpen, onInstallClick } from "../../pwa.js";
 import { formatLongDatePH } from "../../utils/phTime.js";
 import { ROLE_LABELS } from "../../utils/labels.js";
@@ -40,6 +42,7 @@ function backToSuperAdmin() {
 
 async function logout() {
   if (auth.impersonating) return backToSuperAdmin();
+  if (offline.pending && !window.confirm(`May ${offline.pending} offline na benta pa na hindi naipapadala. Mananatili ito sa device at ipapadala kapag nag-login ka ulit dito. Mag-logout pa rin?`)) return;
   await auth.logout("LOGOUT");
   window.location.href = "/login";
 }
@@ -47,6 +50,7 @@ async function logout() {
 onMounted(async () => {
   window.addEventListener("keydown", onKey);
   await auth.refreshMe().catch(() => {});
+  startOffline(auth); // catalog + queue ng offline na POS
   if (!setupOn.value) return;
   await setup.load().catch(() => {});
   // Unang pasok sa session na ito → buksan ang wizard (minsan lang; may "Itago muna")
@@ -63,8 +67,8 @@ watch(() => route.path, () => { if (setupOn.value) setup.load().catch(() => {});
 <template>
   <div class="d-lg-flex min-vh-100 bg-light">
     <!-- Mobile top bar -->
-    <nav class="navbar bg-primary px-3 py-2 sticky-top shadow-sm d-lg-none">
-      <div class="d-flex align-items-center gap-2 min-w-0">
+    <nav class="navbar flex-nowrap bg-primary px-3 py-2 sticky-top shadow-sm d-lg-none">
+      <div class="d-flex align-items-center gap-2 min-w-0 flex-grow-1" style="flex-basis: 0;">
         <button class="btn btn-sm btn-outline-light" aria-label="Menu" @click="sidebarOpen = !sidebarOpen">
           <i :class="sidebarOpen ? 'bi bi-x-lg' : 'bi bi-list'" style="font-size: 1.2rem;"></i>
         </button>
@@ -75,7 +79,8 @@ watch(() => route.path, () => { if (setupOn.value) setup.load().catch(() => {});
           </div>
         </div>
       </div>
-      <div class="ms-auto d-flex align-items-center gap-2">
+      <div class="ms-auto d-flex align-items-center gap-1 flex-shrink-0">
+        <OfflineStatus light />
         <NotificationBell light />
         <button class="btn btn-sm btn-outline-light" aria-label="Gabay" @click="guideOpen = true"><i class="bi bi-question-circle"></i></button>
         <span class="badge bg-light text-primary d-none d-sm-inline" style="font-size: 0.65rem;">{{ auth.username }} · {{ ROLE_LABELS[auth.role] }}</span>
@@ -130,6 +135,7 @@ watch(() => route.path, () => { if (setupOn.value) setup.load().catch(() => {});
         </h6>
         <div class="d-flex align-items-center gap-3">
           <small class="text-muted">{{ today }}</small>
+          <OfflineStatus />
           <NotificationBell />
           <button class="btn btn-sm btn-outline-primary" @click="guideOpen = true"><i class="bi bi-question-circle me-1"></i>Gabay</button>
         </div>

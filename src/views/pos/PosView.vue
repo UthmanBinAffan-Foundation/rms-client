@@ -10,16 +10,24 @@ import AppModal from "../../components/AppModal.vue";
 import ApprovalFields from "../../components/ApprovalFields.vue";
 import ReceiptPaper from "../../components/ReceiptPaper.vue";
 import CustomerPicker from "../../components/CustomerPicker.vue";
+import { offline, localProduct, localPricing, enqueueSale, offlineRef } from "../../offline/index.js";
+import { priceCartLocal } from "../../offline/pricing.js";
 
 // ============================================================================
 // POS — scan/search, unit (sako/kg), fractional na dami, discount, split tender.
 // Ang presyo at kabuuan ay galing sa server (/sales/quote); display lang dito.
 // Ang cart ay naka-save sa browser (kada branch) para hindi mawala sa refresh.
+// OFFLINE: kapag walang internet, ang presyo ay mula sa lokal na catalog at ang
+// benta ay naka-queue sa device (ipapadala pagbalik ng internet). Bawal offline:
+// utang, Admin PIN, at pag-open ng shift.
 // ============================================================================
 
 const auth = useAuthStore();
 const branchId = computed(() => auth.activeBranch?.id || "");
 const CART_KEY = computed(() => `pos-cart:${auth.username}:${branchId.value}`);
+const SESSION_KEY = computed(() => `pos-session:${auth.user?.id}:${branchId.value}`);
+const RECEIPT_KEY = computed(() => `pos-receipt:${branchId.value}`);
+const offlineQuote = computed(() => !!quote.value?.offline);
 
 const session = ref(null);
 const otherBranch = ref(false);
@@ -60,8 +68,13 @@ async function loadSession() {
     const { data } = await api.get("/cash-sessions/current");
     session.value = data.session;
     otherBranch.value = !!data.otherBranch;
+    // Para magamit kapag nawalan ng internet
+    if (data.session && !data.otherBranch) localStorage.setItem(SESSION_KEY.value, JSON.stringify({ _id: data.session._id, openedAt: data.session.openedAt, summary: { salesCount: data.session.summary?.salesCount || 0 } }));
+    else localStorage.removeItem(SESSION_KEY.value);
   } catch (e) {
-    sessionErr.value = errMsg(e);
+    const cached = !e.response ? JSON.parse(localStorage.getItem(SESSION_KEY.value) || "null") : null;
+    if (cached) session.value = cached;
+    else sessionErr.value = e.response ? errMsg(e) : "Walang internet at walang naka-save na bukas na shift. Kailangan ng internet para mag-open ng shift.";
   } finally {
     loadingSession.value = false;
   }
@@ -108,18 +121,28 @@ const cartBody = () => ({
   discount: txnDiscount.value || undefined,
 });
 
+// Offline na quote mula sa lokal na catalog
+function localQuote() {
+  if (!localPricing()) throw new Error("Wala pang naka-save na listahan ng produkto sa device na ito. Kumonekta muna sa internet.");
+  return priceCartLocal(cartBody(), localProduct, localPricing(), auth.isAdmin);
+}
+
 async function runQuote() {
   const seq = ++quoteSeq;
   if (!cart.value.length) { quote.value = null; quoteErr.value = ""; return; }
   quoting.value = true;
   try {
-    const { data } = await api.post("/sales/quote", cartBody());
+    let data;
+    if (!offline.online) data = localQuote();
+    else {
+      try { data = (await api.post("/sales/quote", cartBody())).data; } catch (e) { if (e.response) throw e; data = localQuote(); }
+    }
     if (seq !== quoteSeq) return;
     quote.value = data;
     quoteErr.value = "";
   } catch (e) {
     if (seq !== quoteSeq) return;
-    quoteErr.value = errMsg(e);
+    quoteErr.value = e.response ? errMsg(e) : e.message || errMsg(e);
   } finally {
     if (seq === quoteSeq) quoting.value = false;
   }
@@ -136,7 +159,7 @@ const totalC = computed(() => quote.value?.totalC || 0);
 const itemCount = computed(() => cart.value.length);
 
 // ------------------------------------------------------------------ pay
-const creditC = computed(() => (customer.value && creditOn.value ? Math.round((Number(pay.credit) || 0) * 100) : 0));
+const creditC = computed(() => (customer.value && creditOn.value && !offlineQuote.value ? Math.round((Number(pay.credit) || 0) * 100) : 0));
 const nonCashC = computed(() => Object.entries(pay.others).reduce((a, [, o]) => a + Math.round((Number(o.amount) || 0) * 100), 0) + creditC.value);
 const cashNeededC = computed(() => Math.max(0, totalC.value - nonCashC.value));
 const cashC = computed(() => Math.round((Number(pay.cash) || 0) * 100));
@@ -148,7 +171,9 @@ const quickCash = computed(() => {
   for (const step of [20, 50, 100, 500, 1000]) set.add(Math.ceil(need / step) * step);
   return [...set].filter((v) => v > 0).sort((a, b) => a - b).slice(0, 5);
 });
-const needsApproval = computed(() => (!!quote.value?.needsApproval || pay.needPin) && !auth.isAdmin);
+const needsApproval = computed(() => (!!quote.value?.needsApproval || pay.needPin) && !auth.isAdmin && !offlineQuote.value);
+// Offline: walang paraan para sa Admin PIN
+const offlineBlocked = computed(() => (offlineQuote.value && quote.value?.needsApproval && !auth.isAdmin ? `Lampas sa ${auth.settings.cashierMaxDiscountPct || 0}% na discount — kailangan ng internet para sa Admin PIN.` : ""));
 const creditRoomC = computed(() => (customer.value ? Math.max(0, customer.value.creditLimitC - customer.value.balanceC) : 0));
 
 async function openPay() {
@@ -175,6 +200,10 @@ async function complete() {
   }
   if (creditC.value > 0) payments.push({ method: "CREDIT", amount: pay.credit });
   if (cashNeededC.value > 0) payments.push({ method: "CASH", amount: pay.cash || "0" });
+  if (offlineQuote.value) {
+    try { await saveOffline(newKey(), payments); } catch (e) { pay.err = e.message; } finally { pay.busy = false; }
+    return;
+  }
   const body = { ...cartBody(), customer: customer.value?._id || undefined, payments, ...(needsApproval.value ? { approval: { ...approval } } : {}) };
   // Parehong laman (hal. retry pagkatapos mawalan ng internet) → parehong key → hindi madodoble
   const json = JSON.stringify(body);
@@ -184,6 +213,7 @@ async function complete() {
     const { data } = await api.post("/sales/complete", body, { headers: { "Idempotency-Key": key } });
     lastAttempt = { key: "", body: "" };
     const full = await api.get(`/sales/${data.sale._id}`).catch(() => null);
+    if (full?.data.receipt) localStorage.setItem(RECEIPT_KEY.value, JSON.stringify(full.data.receipt));
     done.value = { sale: data.sale, receipt: full?.data.receipt || { width: 58 } };
     payModal.value = false;
     cart.value = [];
@@ -193,6 +223,16 @@ async function complete() {
     approval.pin = "";
     api.get("/cash-sessions/current").then((r) => { if (r.data.session) session.value = r.data.session; }).catch(() => {});
   } catch (e) {
+    // Naputol ang internet habang nagpapadala → i-save offline gamit ang PAREHONG key.
+    // Kung naitala pala ng server ang una, malalaman sa sync (IDEMPOTENCY_MISMATCH) at hindi madodoble.
+    if (!e.response && !creditC.value && !needsApproval.value) {
+      try {
+        quote.value = localQuote();
+        await saveOffline(key, payments);
+        lastAttempt = { key: "", body: "" };
+        return;
+      } catch (err) { pay.err = err.message; return; }
+    }
     pay.err = errMsg(e);
     const d = e.response?.data;
     if (d?.code === "INSUFFICIENT_STOCK" && d.details) {
@@ -204,6 +244,44 @@ async function complete() {
   } finally {
     pay.busy = false;
   }
+}
+
+// I-save ang benta sa device (queue). Ang resibo ay pansamantala (OFF-XXXXX).
+async function saveOffline(key, payments) {
+  if (offlineBlocked.value) throw new Error(offlineBlocked.value);
+  if (payments.some((p) => p.method === "CREDIT")) throw new Error("Bawal ang utang habang offline.");
+  for (const p of payments) {
+    if (["GCASH", "CARD", "BANK_TRANSFER"].includes(p.method) && String(p.reference || "").length < 3) throw new Error(`Ilagay ang reference no. ng ${PAYMENT_LABELS[p.method] || p.method}.`);
+  }
+  const q = quote.value;
+  const ref = offlineRef();
+  const at = new Date().toISOString();
+  const body = {
+    lines: cart.value.map((l, i) => ({ product: l.product._id, unit: l.unit, qty: l.qty, discount: l.discount || undefined, priceC: q.lines[i].priceC })),
+    discount: txnDiscount.value || undefined,
+    payments,
+    offline: { at, session: session.value._id, ref },
+  };
+  // Lokal na resibo (kapareho ng hugis ng Sale)
+  const nonCash = payments.filter((p) => p.method !== "CASH").map((p) => ({ method: p.method, amountC: Math.round(Number(p.amount) * 100), reference: p.reference || "" }));
+  const nonCashTotal = nonCash.reduce((a, p) => a + p.amountC, 0);
+  const cashNeed = q.totalC - nonCashTotal;
+  const tendered = cashNeed > 0 ? Math.round(Number(pay.cash || 0) * 100) : 0;
+  const sale = {
+    saleNo: ref, soldAt: at, cashierName: auth.username, status: "COMPLETED", offline: true,
+    lines: q.lines, grossC: q.grossC, lineDiscountC: q.lineDiscountC, discountC: q.discountC, totalC: q.totalC,
+    payments: [...(cashNeed > 0 ? [{ method: "CASH", amountC: cashNeed, tenderedC: tendered, changeC: tendered - cashNeed }] : []), ...nonCash],
+    changeC: Math.max(0, tendered - cashNeed), creditC: 0,
+  };
+  await enqueueSale({ key, branch: branchId.value, body, sale });
+  const receipt = JSON.parse(localStorage.getItem(RECEIPT_KEY.value) || "null") || { width: 58, businessName: auth.businessName, branchName: auth.activeBranch?.name };
+  done.value = { sale, receipt, offline: true };
+  payModal.value = false;
+  cart.value = [];
+  txnDiscount.value = "";
+  customer.value = null;
+  quote.value = null;
+  if (session.value?.summary) session.value.summary.salesCount += 1;
 }
 
 function newSale() {
@@ -249,6 +327,14 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
+    <div v-if="!offline.online && session" class="alert alert-warning small py-2 d-flex align-items-center gap-2">
+      <i class="bi bi-wifi-off fs-5"></i>
+      <div>
+        <strong>Offline.</strong> Puwede pa ring magbenta (cash / e-wallet). Ise-save sa device at ipapadala pagbalik ng internet.
+        Bawal muna ang utang at ang discount na kailangan ng Admin PIN.
+        <span v-if="!offline.catalogReady" class="text-danger fw-semibold">Wala pang naka-save na listahan ng produkto sa device na ito.</span>
+      </div>
+    </div>
     <div v-if="loadingSession" class="text-center text-muted py-5"><span class="spinner-border spinner-border-sm me-2"></span>Naglo-load…</div>
     <div v-else-if="sessionErr" class="alert alert-danger">{{ sessionErr }}</div>
 
@@ -281,7 +367,7 @@ onBeforeUnmount(() => {
       <div class="col-lg-8">
         <div class="card border-0 shadow-sm rounded-4">
           <div class="card-body p-3">
-            <ProductPicker ref="picker" scan size="lg" placeholder="I-scan ang barcode o hanapin ang produkto… (F2)" @select="addProduct" />
+            <ProductPicker ref="picker" scan offline-ok size="lg" placeholder="I-scan ang barcode o hanapin ang produkto… (F2)" @select="addProduct" />
             <div class="table-responsive mt-3">
               <table class="table table-sm align-middle mb-0 cart-table">
                 <thead class="small text-muted">
@@ -321,7 +407,8 @@ onBeforeUnmount(() => {
       <div class="col-lg-4">
         <div class="card border-0 shadow-sm rounded-4 pos-summary">
           <div class="card-body p-3">
-            <CustomerPicker v-model="customer" class="mb-3" />
+            <CustomerPicker v-if="offline.online" v-model="customer" class="mb-3" />
+            <div v-else class="small text-muted mb-3"><i class="bi bi-person-x me-1"></i>Walang customer / utang habang offline.</div>
             <div class="d-flex justify-content-between small"><span class="text-muted">Items</span><span>{{ itemCount }}</span></div>
             <div class="d-flex justify-content-between small"><span class="text-muted">Gross</span><span>{{ pesoC(quote?.grossC) }}</span></div>
             <div v-if="quote?.lineDiscountC" class="d-flex justify-content-between small"><span class="text-muted">Discount sa items</span><span>-{{ pesoC(quote.lineDiscountC) }}</span></div>
@@ -329,7 +416,8 @@ onBeforeUnmount(() => {
               <label class="text-muted text-nowrap" for="txnDisc">Discount (₱)</label>
               <input id="txnDisc" v-model="txnDiscount" type="number" min="0" step="0.01" class="form-control form-control-sm text-end" style="max-width: 120px" placeholder="0" />
             </div>
-            <div v-if="quote?.needsApproval && !auth.isAdmin" class="small text-warning-emphasis mt-1">
+            <div v-if="offlineBlocked" class="small text-danger mt-1"><i class="bi bi-wifi-off me-1"></i>{{ offlineBlocked }}</div>
+            <div v-else-if="quote?.needsApproval && !auth.isAdmin" class="small text-warning-emphasis mt-1">
               <i class="bi bi-shield-lock me-1"></i>Lampas sa {{ auth.settings.cashierMaxDiscountPct || 0 }}% — kailangan ng Admin PIN.
             </div>
             <hr />
@@ -338,7 +426,7 @@ onBeforeUnmount(() => {
               <span class="display-6 fw-bold text-primary">{{ pesoC(totalC) }}</span>
             </div>
             <div v-if="quoteErr" class="alert alert-danger small py-2 mt-2 mb-0">{{ quoteErr }}</div>
-            <button class="btn btn-success btn-lg w-100 mt-3" :disabled="!cart.length || !!quoteErr || quoting" @click="openPay">
+            <button class="btn btn-success btn-lg w-100 mt-3" :disabled="!cart.length || !!quoteErr || quoting || !!offlineBlocked" @click="openPay">
               <i class="bi bi-cash-stack me-2"></i>Bayad (F9)
             </button>
             <button class="btn btn-outline-danger btn-sm w-100 mt-2" :disabled="!cart.length" @click="clearCart"><i class="bi bi-trash me-1"></i>Burahin ang cart</button>
@@ -364,7 +452,8 @@ onBeforeUnmount(() => {
           <input :id="`ref${m}`" v-model.trim="pay.others[m].reference" class="form-control form-control-sm" :disabled="!(Number(pay.others[m].amount) > 0)" />
         </div>
       </div>
-      <div v-if="creditOn && customer" class="row g-2 mb-2">
+      <div v-if="offlineQuote" class="alert alert-warning small py-2"><i class="bi bi-wifi-off me-1"></i>Offline — ise-save sa device ang bentang ito.</div>
+      <div v-if="creditOn && customer && !offlineQuote" class="row g-2 mb-2">
         <div class="col-5">
           <label class="form-label small mb-0" for="payCredit">Utang (₱)</label>
           <input id="payCredit" v-model="pay.credit" type="number" min="0" step="0.01" class="form-control form-control-sm" placeholder="0" />
@@ -405,6 +494,9 @@ onBeforeUnmount(() => {
         <div class="small text-muted">Sukli</div>
         <div class="display-5 fw-bold text-success">{{ pesoC(done.sale.changeC) }}</div>
         <div class="small text-muted">{{ done.sale.saleNo }} · {{ pesoC(done.sale.totalC) }}</div>
+        <div v-if="done.offline" class="alert alert-warning small py-2 mt-2 mb-0 text-start">
+          <i class="bi bi-wifi-off me-1"></i>Naka-save sa device ({{ done.sale.saleNo }}). Ipapadala kapag may internet na; doon ibibigay ang opisyal na numero.
+        </div>
       </div>
       <div class="border rounded-3 bg-light py-2 receipt-preview">
         <ReceiptPaper ref="receiptEl" :sale="done.sale" :receipt="done.receipt" />

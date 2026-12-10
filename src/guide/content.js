@@ -32,6 +32,8 @@ export const GUIDE = {
       "Admin PIN ang kailangan kapag lampas sa max discount o lampas sa credit limit.",
       "Hindi madodoble ang benta kahit mapindot nang dalawang beses o maputol ang internet.",
       "Naka-save ang cart kahit ma-refresh ang page.",
+      "Walang internet? Tuloy ang benta (cash o e-wallet). Naka-save sa device at kusang ipapadala pagbalik ng internet. Bawal muna ang utang at ang discount na kailangan ng Admin PIN.",
+      "Ang pulang 'Offline' o dilaw na 'naghihintay' sa itaas: pindutin para makita ang mga offline na benta.",
     ],
     byType: {
       BIGASAN: ["Puwede ang 2.5 kg. Ang 'sako' ay kusang kinukuwenta sa kg (hal. 1 sako = 50 kg).", "Ang wholesale na presyo (berde) ay kusang lumalabas kapag naabot ang minimum na kilo."],
