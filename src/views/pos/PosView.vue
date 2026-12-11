@@ -6,6 +6,7 @@ import { pesoC, fmtM, newKey } from "../../utils/qty.js";
 import { PAYMENT_LABELS } from "../../utils/labels.js";
 import { printSaleReceipt, openDrawer, hasCash, usesRawBT } from "../../utils/printer.js";
 import ProductPicker from "../../components/ProductPicker.vue";
+import PosButtons from "../../components/PosButtons.vue";
 import AppModal from "../../components/AppModal.vue";
 import ApprovalFields from "../../components/ApprovalFields.vue";
 import ReceiptPaper from "../../components/ReceiptPaper.vue";
@@ -96,14 +97,16 @@ async function openShift() {
 // ------------------------------------------------------------------ cart
 const slim = (p) => ({ _id: p._id, name: p.name, sku: p.sku, baseUnit: p.baseUnit, allowFraction: p.allowFraction, units: p.units });
 
-function addProduct(p, unitCode = null) {
+// Settings → POS: search box (default) o mga button ayon sa category
+const buttonsLayout = computed(() => auth.settings.posLayout === "BUTTONS");
+function addProduct(p, unitCode = null, { focus = true } = {}) {
   const units = sellUnits(p);
   if (!units.length) { quoteErr.value = `Hindi ibinebenta ang ${p.name}.`; return; }
   const unit = units.find((u) => u.code === unitCode)?.code || units.find((u) => u.code === p.baseUnit.code)?.code || units[0].code;
   const same = cart.value.find((l) => l.product._id === p._id && l.unit === unit && !l.discount);
   if (same) same.qty = String(Math.round((Number(same.qty) || 0) * 1000 + 1000) / 1000);
   else cart.value.push({ id: newKey(), product: slim(p), unit, qty: "1", discount: "" });
-  focusSearch();
+  if (focus) focusSearch(); // sa button: huwag i-focus ang search (iwas keyboard sa phone)
 }
 const removeLine = (i) => cart.value.splice(i, 1);
 function clearCart() {
@@ -114,6 +117,7 @@ function clearCart() {
   quote.value = null;
   focusSearch();
 }
+// Walang search box sa button layout (picker = null), kaya walang ifo-focus doon.
 const focusSearch = () => nextTick(() => picker.value?.focus());
 
 const cartBody = () => ({
@@ -371,14 +375,16 @@ onBeforeUnmount(() => {
       <div class="col-lg-8">
         <div class="card border-0 shadow-sm rounded-4">
           <div class="card-body p-3">
-            <ProductPicker ref="picker" scan offline-ok size="lg" placeholder="I-scan ang barcode o hanapin ang produkto… (F2)" @select="addProduct" />
+            <!-- Isa lang: search box (default) o mga button, ayon sa Settings → POS -->
+            <PosButtons v-if="buttonsLayout" @select="(p, unit) => addProduct(p, unit, { focus: false })" />
+            <ProductPicker v-else ref="picker" scan offline-ok size="lg" placeholder="I-scan ang barcode o hanapin ang produkto… (F2)" @select="addProduct" />
             <div class="table-responsive mt-3">
               <table class="table table-sm align-middle mb-0 cart-table">
                 <thead class="small text-muted">
                   <tr><th>Produkto</th><th style="width: 130px">Unit</th><th style="width: 110px">Dami</th><th class="text-end">Presyo</th><th style="width: 95px">Disc ₱</th><th class="text-end">Total</th><th></th></tr>
                 </thead>
                 <tbody>
-                  <tr v-if="!cart.length"><td colspan="7" class="c-empty text-center text-muted py-5"><i class="bi bi-upc-scan fs-3 d-block mb-1"></i>Walang laman. Mag-scan o mag-search ng produkto.</td></tr>
+                  <tr v-if="!cart.length"><td colspan="7" class="c-empty text-center text-muted py-5"><i class="bi bi-upc-scan fs-3 d-block mb-1"></i>Walang laman. {{ buttonsLayout ? "Mag-scan o pumindot ng produkto." : "Mag-scan o mag-search ng produkto." }}</td></tr>
                   <tr v-for="(l, i) in cart" :key="l.id">
                     <td class="c-name">
                       <div class="fw-semibold">{{ l.product.name }}</div>

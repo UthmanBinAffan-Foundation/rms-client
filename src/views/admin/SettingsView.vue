@@ -17,7 +17,7 @@ const form = reactive({
   profile: { businessName: "", ownerName: "", address: "", contactNumber: "", email: "" },
   enabledBusinessTypes: [], primaryBusinessType: "",
   features: {}, allowNegativeStock: false, enabledPaymentMethods: [],
-  cashierMaxDiscountPct: 0, creditLimitPolicy: "BLOCK", cashierCanPayout: false, expiryWarnDays: 30,
+  cashierMaxDiscountPct: 0, creditLimitPolicy: "BLOCK", cashierCanPayout: false, expiryWarnDays: 30, posLayout: "SEARCH",
   printing: { method: "BROWSER", cashDrawer: false, drawerPin: 2 },
 });
 
@@ -32,7 +32,7 @@ async function load() {
     form.primaryBusinessType = data.tenant.primaryBusinessType || "";
     form.features = { ...data.settings.features };
     form.printing = { method: "BROWSER", cashDrawer: false, drawerPin: 2, ...(data.settings.printing || {}) };
-    for (const k of ["allowNegativeStock", "enabledPaymentMethods", "cashierMaxDiscountPct", "creditLimitPolicy", "cashierCanPayout", "expiryWarnDays"]) form[k] = data.settings[k] ?? form[k];
+    for (const k of ["allowNegativeStock", "enabledPaymentMethods", "cashierMaxDiscountPct", "creditLimitPolicy", "cashierCanPayout", "expiryWarnDays", "posLayout"]) form[k] = data.settings[k] ?? form[k];
   } catch (e) {
     error.value = errMsg(e);
   } finally {
@@ -145,6 +145,14 @@ onMounted(load);
               <select id="sCredit" v-model="form.creditLimitPolicy" class="form-select form-select-sm">
                 <option value="BLOCK">Bawal</option><option value="WARN">Pwede kapag may Admin PIN</option>
               </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small" for="sPosLayout">Pagpili ng produkto sa POS</label>
+              <select id="sPosLayout" v-model="form.posLayout" class="form-select form-select-sm" aria-describedby="sPosLayoutHelp">
+                <option value="SEARCH">Search box na may autofill (default)</option>
+                <option value="BUTTONS">Mga button ayon sa category (may icon)</option>
+              </select>
+              <div id="sPosLayoutHelp" class="form-text">Isa lang ang lalabas sa POS. Sa mga button: walang search box, pero gumagana pa rin ang barcode scanner. Ang icon ay puwedeng palitan o alisin sa Products.</div>
             </div>
           </div>
           <div class="form-check form-switch mt-3">

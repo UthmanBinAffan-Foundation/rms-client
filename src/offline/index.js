@@ -79,6 +79,20 @@ export function searchLocal(q, limit = 10) {
   }
   return out;
 }
+// Listahan mula sa lokal na catalog (POS dropdown / buttons), ayon sa pangalan.
+// category: id, "none" (walang category) o null (lahat)
+export function listLocal({ category = null, limit = 500 } = {}) {
+  if (!catalog) return [];
+  const out = [];
+  for (const p of catalog.products.values()) {
+    const c = p.category ? String(p.category) : "none";
+    if (category && c !== category) continue;
+    out.push(p);
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name)).slice(0, limit);
+}
+export const catalogReady = () => (catalog?.products.size || 0) > 0;
+
 // Scan ng barcode → { product, unit }
 export function lookupLocal(code) {
   if (!catalog) return null;

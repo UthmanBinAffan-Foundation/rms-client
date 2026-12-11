@@ -5,6 +5,7 @@ import { useAuthStore } from "../../stores/auth.js";
 import AppModal from "../../components/AppModal.vue";
 import { pesoC, inputC, inputM, fmtM, UNIT_PRESETS, BIG_UNIT_PRESETS } from "../../utils/qty.js";
 import { businessTypeLabel } from "../../utils/labels.js";
+import { ICON_GROUPS, iconFor, NO_ICON } from "../../utils/productIcons.js";
 
 // ============================================================================
 // Products & Pricing (ADMIN). Ang presyo ay kada unit (kg, sako, piraso, case).
@@ -61,6 +62,7 @@ function openNew() {
   const rice = auth.tenant?.enabledBusinessTypes?.includes("BIGASAN") && filters.category && catName(filters.category).toLowerCase().includes("bigas");
   Object.assign(form, {
     name: "", sku: "", category: filters.category || "", brand: "", riceVariety: "", aliases: "", barcodes: "", bizTag: "",
+    icon: "",
     baseCode: rice ? "kg" : "pc", baseLabel: rice ? "Kilo" : "Piraso", allowFraction: !!rice, reorderPoint: "", trackExpiry: false,
     base: blankUnit(), extra: [], active: true,
   });
@@ -77,6 +79,7 @@ function openEdit(p) {
   });
   Object.assign(form, {
     name: p.name, sku: p.sku || "", category: p.category || "", brand: p.brand || "", riceVariety: p.riceVariety || "", bizTag: p.businessTags?.[0] || "",
+    icon: p.icon || "",
     aliases: (p.aliases || []).join(", "), barcodes: (p.barcodes || []).join(", "),
     baseCode: p.baseUnit.code, baseLabel: p.baseUnit.label, allowFraction: p.allowFraction,
     reorderPoint: p.reorderPointM ? inputM(p.reorderPointM) : "", trackExpiry: !!p.trackExpiry,
@@ -116,7 +119,7 @@ async function save() {
     const body = {
       name: form.name, sku: form.sku, category: form.category || null, brand: form.brand, riceVariety: form.riceVariety,
       ...(multiBiz.value ? { businessTags: form.bizTag ? [form.bizTag] : [] } : {}),
-      aliases: form.aliases, barcodes: form.barcodes,
+      aliases: form.aliases, barcodes: form.barcodes, icon: form.icon,
       baseUnit: { code: form.baseCode, label: form.baseLabel }, allowFraction: form.allowFraction,
       reorderPoint: form.reorderPoint || "0",
       ...(f.value.expiryTracking ? { trackExpiry: form.trackExpiry } : {}),
@@ -143,6 +146,11 @@ async function toggleArchive(p) {
     alert(errMsg(e));
   }
 }
+
+// Icon: pinili (form.icon) o hula ayon sa pangalan/category ("" = auto)
+const showIcons = ref(false);
+const shownIcon = computed(() => iconFor({ icon: form.icon, name: form.name, brand: form.brand }, catName(form.category)));
+function pickIcon(e) { form.icon = e; showIcons.value = false; }
 
 // ---------------------------------------------------------------------------
 // Categories
@@ -355,6 +363,32 @@ onMounted(async () => {
     <AppModal v-if="modal" :title="modal.id ? 'I-edit ang Produkto' : 'Bagong Produkto'" icon="bi-tag" size="modal-lg" @close="modal = null">
       <div v-if="formErr" class="alert alert-danger py-2 small">{{ formErr }}</div>
       <div class="row g-2">
+        <div class="col-12 d-flex align-items-start gap-3">
+          <div class="prod-thumb border rounded-3 bg-light d-flex align-items-center justify-content-center overflow-hidden">
+            <span v-if="shownIcon" class="prod-emoji" aria-hidden="true">{{ shownIcon }}</span>
+            <i v-else class="bi bi-image text-muted fs-3"></i>
+          </div>
+          <div class="small flex-grow-1">
+            <div class="fw-semibold">Icon sa POS <span class="fw-normal text-muted">(optional)</span></div>
+            <div class="text-muted">{{ form.icon === NO_ICON ? "Walang icon: pangalan at presyo lang ang nasa button." : form.icon ? "Pinili mo." : shownIcon ? "Kusang napili ayon sa pangalan/category." : "Walang tugma: initials ang lalabas." }}</div>
+            <div class="d-flex flex-wrap gap-1 mt-1">
+              <button type="button" class="btn btn-sm btn-outline-primary" :aria-expanded="showIcons" @click="showIcons = !showIcons"><i class="bi bi-emoji-smile me-1"></i>Pumili ng icon</button>
+              <button type="button" class="btn btn-sm" :class="form.icon === NO_ICON ? 'btn-secondary' : 'btn-outline-secondary'" :aria-pressed="form.icon === NO_ICON" @click="pickIcon(NO_ICON)"><i class="bi bi-slash-circle me-1"></i>Walang icon</button>
+              <button v-if="form.icon" type="button" class="btn btn-sm btn-link" @click="form.icon = ''">Auto</button>
+            </div>
+          </div>
+        </div>
+        <div v-if="showIcons" class="col-12">
+          <div class="icon-picker border rounded-3 p-2">
+            <div v-for="g in ICON_GROUPS" :key="g.group" class="mb-1">
+              <div class="small text-muted fw-semibold">{{ g.group }}</div>
+              <div class="d-flex flex-wrap gap-1">
+                <button v-for="it in g.items" :key="it.e + it.label" type="button" class="btn btn-light icon-opt" :class="{ active: form.icon === it.e }"
+                  :title="it.label" :aria-label="it.label" :aria-pressed="form.icon === it.e" @click="pickIcon(it.e)">{{ it.e }}</button>
+              </div>
+            </div>
+          </div>
+        </div>
         <div class="col-md-8"><label class="form-label small fw-semibold" for="pName">Pangalan *</label><input id="pName" v-model="form.name" class="form-control form-control-sm" maxlength="120" /></div>
         <div class="col-md-4"><label class="form-label small fw-semibold" for="pSku">SKU</label><input id="pSku" v-model="form.sku" class="form-control form-control-sm text-uppercase" maxlength="40" /></div>
         <div class="col-md-4">
@@ -543,3 +577,11 @@ onMounted(async () => {
     </AppModal>
   </div>
 </template>
+
+<style scoped>
+.prod-thumb { width: 72px; height: 72px; flex: 0 0 72px; }
+.prod-emoji { font-size: 2.4rem; line-height: 1; }
+.icon-picker { max-height: 240px; overflow-y: auto; }
+.icon-opt { font-size: 1.4rem; line-height: 1; padding: 6px 8px; }
+.icon-opt.active { outline: 2px solid var(--bs-primary); background: #e7f1ff; }
+</style>

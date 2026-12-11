@@ -22,7 +22,8 @@ export const GUIDE = {
     intro: "Dito nagbebenta. Kailangang bukas ang shift mo.",
     steps: [
       "Open Shift: ilagay ang barya sa kaha (opening float).",
-      "I-scan ang barcode o i-type ang pangalan ng produkto (F2), tapos Enter.",
+      "I-scan ang barcode o i-type ang pangalan ng produkto (F2), tapos Enter. O pindutin ang ▼ para pumili sa listahan.",
+      "Kung naka-button ang POS (walang search box): pumili ng category sa itaas, tapos pindutin ang produkto. Puwede pa ring mag-scan.",
       "Sa cart, piliin ang Unit, Dami at Disc ₱ kung may discount.",
       "Optional: pumili ng Customer (kailangan kung Utang).",
       "Bayad (F9): ilagay ang cash na inabot, o GCash/Bank na may reference. Puwedeng pagsabayin.",
