@@ -59,6 +59,9 @@ const profile = reactive({ businessName: "", ownerName: "", address: "", contact
 const biz = reactive({ enabledBusinessTypes: [], primaryBusinessType: "", features: {} });
 const pos = reactive({ enabledPaymentMethods: [], cashierMaxDiscountPct: 0, creditLimitPolicy: "BLOCK" });
 const pin = reactive({ pin: "", currentPassword: "" });
+const showPin = ref(false);   // mata: ipakita/itago ang PIN
+const showCurPw = ref(false); // mata: ipakita/itago ang password
+const showCashPw = ref(false); // mata: password ng bagong cashier
 const branch = reactive({ id: "", name: "", address: "", contactNumber: "", receiptWidth: 58, receiptFooter: "" });
 const cashier = reactive({ username: "", fullName: "", password: "", branch: "" });
 const branches = ref([]);
@@ -136,6 +139,7 @@ const savePayments = () => run(async () => {
 const savePin = () => run(async () => {
   await api.put("/users/me/pin", { pin: pin.pin, currentPassword: pin.currentPassword });
   pin.pin = ""; pin.currentPassword = "";
+  showPin.value = false; showCurPw.value = false;
 }, "Na-set ang Admin PIN.");
 const saveBranch = () => run(async () => {
   await api.patch(`/branches/${branch.id}`, { address: branch.address, contactNumber: branch.contactNumber, receiptWidth: Number(branch.receiptWidth), receiptFooter: branch.receiptFooter });
@@ -144,6 +148,7 @@ const saveBranch = () => run(async () => {
 const saveCashier = () => run(async () => {
   await api.post("/users", { ...cashier, role: "CASHIER" });
   Object.assign(cashier, { username: "", fullName: "", password: "" });
+  showCashPw.value = false;
 }, "Nagawa ang cashier account. Puwede pang magdagdag.", { advance: false });
 const saveProduct = () => run(async () => {
   const p = PRODUCT_PRESETS[prod.preset] || PRODUCT_PRESETS.OTHER_RETAIL;
@@ -295,8 +300,14 @@ onMounted(async () => {
 
           <!-- ADMIN PIN -->
           <form v-else-if="step.inline === 'pin'" class="row g-2" style="max-width: 420px" @submit.prevent="savePin">
-            <div class="col-6"><label class="form-label small fw-semibold" for="wPin">PIN (4–6 na numero)</label><input id="wPin" v-model="pin.pin" type="password" inputmode="numeric" maxlength="6" class="form-control form-control-sm" autocomplete="off" required /></div>
-            <div class="col-6"><label class="form-label small fw-semibold" for="wCurPw">Password mo</label><input id="wCurPw" v-model="pin.currentPassword" type="password" class="form-control form-control-sm" autocomplete="current-password" required /></div>
+            <div class="col-6"><label class="form-label small fw-semibold" for="wPin">PIN (4–6 na numero)</label><div class="input-group input-group-sm">
+                <input id="wPin" v-model="pin.pin" :type="showPin ? 'text' : 'password'" inputmode="numeric" maxlength="6" class="form-control" autocomplete="off" required />
+                <button class="btn btn-outline-secondary" type="button" :aria-label="showPin ? 'Itago ang PIN' : 'Ipakita ang PIN'" :aria-pressed="showPin" @click="showPin = !showPin"><i :class="showPin ? 'bi bi-eye-slash' : 'bi bi-eye'"></i></button>
+              </div></div>
+            <div class="col-6"><label class="form-label small fw-semibold" for="wCurPw">Password mo</label><div class="input-group input-group-sm">
+                <input id="wCurPw" v-model="pin.currentPassword" :type="showCurPw ? 'text' : 'password'" class="form-control" autocomplete="current-password" required />
+                <button class="btn btn-outline-secondary" type="button" :aria-label="showCurPw ? 'Itago ang password' : 'Ipakita ang password'" :aria-pressed="showCurPw" @click="showCurPw = !showCurPw"><i :class="showCurPw ? 'bi bi-eye-slash' : 'bi bi-eye'"></i></button>
+              </div></div>
             <div class="col-12"><button class="btn btn-primary btn-sm" :disabled="busy">I-set ang PIN</button></div>
           </form>
 
@@ -315,7 +326,10 @@ onMounted(async () => {
           <form v-else-if="step.inline === 'cashier'" class="row g-2" @submit.prevent="saveCashier">
             <div class="col-md-6"><label class="form-label small fw-semibold" for="wCUser">Username *</label><input id="wCUser" v-model.trim="cashier.username" class="form-control form-control-sm" autocomplete="off" required /></div>
             <div class="col-md-6"><label class="form-label small fw-semibold" for="wCName">Buong pangalan</label><input id="wCName" v-model.trim="cashier.fullName" class="form-control form-control-sm" /></div>
-            <div class="col-md-6"><label class="form-label small fw-semibold" for="wCPass">Password * (min. 8)</label><input id="wCPass" v-model="cashier.password" type="password" minlength="8" class="form-control form-control-sm" autocomplete="new-password" required /></div>
+            <div class="col-md-6"><label class="form-label small fw-semibold" for="wCPass">Password * (min. 8)</label><div class="input-group input-group-sm">
+                <input id="wCPass" v-model="cashier.password" :type="showCashPw ? 'text' : 'password'" minlength="8" class="form-control" autocomplete="new-password" required />
+                <button class="btn btn-outline-secondary" type="button" :aria-label="showCashPw ? 'Itago ang password' : 'Ipakita ang password'" :aria-pressed="showCashPw" @click="showCashPw = !showCashPw"><i :class="showCashPw ? 'bi bi-eye-slash' : 'bi bi-eye'"></i></button>
+              </div></div>
             <div class="col-md-6"><label class="form-label small fw-semibold" for="wCBranch">Branch *</label>
               <select id="wCBranch" v-model="cashier.branch" class="form-select form-select-sm"><option v-for="b in branches" :key="b._id" :value="b._id">{{ b.code }} — {{ b.name }}</option></select></div>
             <div class="col-12"><button class="btn btn-primary btn-sm" :disabled="busy">Gumawa ng cashier</button></div>
