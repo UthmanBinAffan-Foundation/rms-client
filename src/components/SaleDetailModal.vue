@@ -57,13 +57,13 @@ async function load() {
   }
 }
 
-async function reprint() {
+async function reprint(pdf = false) {
   try {
     const { data } = await api.post(`/sales/${props.saleId}/reprint`);
     sale.value = data.sale;
     reprinted.value = true;
     // RawBT (Android) o browser print; walang cash drawer sa reprint
-    setTimeout(() => printSaleReceipt(auth, { el: receiptEl.value?.$el, sale: sale.value, receipt: receipt.value, reprint: true }), 50);
+    setTimeout(() => printSaleReceipt(auth, { el: receiptEl.value?.$el, sale: sale.value, receipt: receipt.value, reprint: true, pdf }), 50);
   } catch (e) {
     actionErr.value = errMsg(e);
   }
@@ -214,7 +214,8 @@ onMounted(load);
       <template v-if="sale && mode === 'view'">
         <button v-if="canVoid" class="btn btn-outline-danger btn-sm me-auto" @click="mode = 'void'; actionErr = ''; voidForm.reason = ''"><i class="bi bi-x-octagon me-1"></i>Void</button>
         <button v-if="canRefund" class="btn btn-outline-warning btn-sm" :class="{ 'me-auto': !canVoid }" @click="startRefund"><i class="bi bi-arrow-counterclockwise me-1"></i>Refund</button>
-        <button class="btn btn-outline-primary btn-sm" @click="reprint"><i class="bi bi-printer me-1"></i>Reprint<span v-if="usesRawBT(auth)" class="small"> (RawBT)</span></button>
+        <button v-if="usesRawBT(auth)" class="btn btn-outline-secondary btn-sm" title="Browser print / Save as PDF" @click="reprint(true)"><i class="bi bi-file-earmark-pdf me-1"></i>PDF</button>
+        <button class="btn btn-outline-primary btn-sm" @click="reprint()"><i class="bi bi-printer me-1"></i>Reprint<span v-if="usesRawBT(auth)" class="small"> (RawBT)</span></button>
         <button class="btn btn-light btn-sm" @click="emit('close')">Isara</button>
       </template>
       <template v-else-if="sale">

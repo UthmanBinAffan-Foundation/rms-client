@@ -30,8 +30,9 @@ export function sendToRawBT(escpos) {
 export const hasCash = (sale) => (sale?.payments || []).some((p) => p.method === "CASH" && (p.tenderedC || p.amountC) > 0);
 
 // I-print ang resibo. el = ReceiptPaper element (para sa browser print).
-export function printSaleReceipt(auth, { el, sale, receipt, reprint = false }) {
-  if (usesRawBT(auth)) return sendToRawBT(receiptEscPos(sale, receipt, { reprint }));
+// pdf: true → laging browser print (sa Android: "Save as PDF" sa print dialog), kahit RawBT ang setting.
+export function printSaleReceipt(auth, { el, sale, receipt, reprint = false, pdf = false }) {
+  if (!pdf && usesRawBT(auth)) return sendToRawBT(receiptEscPos(sale, receipt, { reprint }));
   printElement(el, receipt?.width || 58);
 }
 

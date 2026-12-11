@@ -288,7 +288,7 @@ function newSale() {
   done.value = null;
   focusSearch();
 }
-const printReceipt = () => printSaleReceipt(auth, { el: receiptEl.value?.$el, sale: done.value.sale, receipt: done.value.receipt });
+const printReceipt = (pdf = false) => printSaleReceipt(auth, { el: receiptEl.value?.$el, sale: done.value.sale, receipt: done.value.receipt, pdf });
 const rawbt = computed(() => usesRawBT(auth));
 // Cash drawer (nakakabit sa printer): bubukas sa bagong benta na may cash — hindi sa reprint
 const drawerOpened = ref(false);
@@ -507,7 +507,8 @@ onBeforeUnmount(() => {
       </div>
       <template #footer>
         <span v-if="drawerOpened" class="small text-muted me-auto"><i class="bi bi-inbox me-1"></i>Binuksan ang cash drawer</span>
-        <button class="btn btn-outline-primary" @click="printReceipt"><i class="bi bi-printer me-1"></i>I-print<span v-if="rawbt" class="small"> (RawBT)</span></button>
+        <button v-if="rawbt" class="btn btn-outline-secondary" title="Browser print / Save as PDF" @click="printReceipt(true)"><i class="bi bi-file-earmark-pdf me-1"></i>PDF</button>
+        <button class="btn btn-outline-primary" @click="printReceipt()"><i class="bi bi-printer me-1"></i>I-print<span v-if="rawbt" class="small"> (RawBT)</span></button>
         <button class="btn btn-primary" @click="newSale"><i class="bi bi-plus-lg me-1"></i>Bagong benta (Enter)</button>
       </template>
     </AppModal>
