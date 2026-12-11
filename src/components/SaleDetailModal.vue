@@ -4,7 +4,7 @@ import api, { errMsg } from "../services/api.js";
 import { useAuthStore } from "../stores/auth.js";
 import { pesoC, fmtM } from "../utils/qty.js";
 import { PAYMENT_LABELS, SALE_STATUS } from "../utils/labels.js";
-import { printElement } from "../utils/print.js";
+import { printSaleReceipt, usesRawBT } from "../utils/printer.js";
 import AppModal from "./AppModal.vue";
 import ApprovalFields from "./ApprovalFields.vue";
 import ReceiptPaper from "./ReceiptPaper.vue";
@@ -62,7 +62,8 @@ async function reprint() {
     const { data } = await api.post(`/sales/${props.saleId}/reprint`);
     sale.value = data.sale;
     reprinted.value = true;
-    setTimeout(() => printElement(receiptEl.value?.$el, receipt.value?.width || 58), 50);
+    // RawBT (Android) o browser print; walang cash drawer sa reprint
+    setTimeout(() => printSaleReceipt(auth, { el: receiptEl.value?.$el, sale: sale.value, receipt: receipt.value, reprint: true }), 50);
   } catch (e) {
     actionErr.value = errMsg(e);
   }
@@ -213,7 +214,7 @@ onMounted(load);
       <template v-if="sale && mode === 'view'">
         <button v-if="canVoid" class="btn btn-outline-danger btn-sm me-auto" @click="mode = 'void'; actionErr = ''; voidForm.reason = ''"><i class="bi bi-x-octagon me-1"></i>Void</button>
         <button v-if="canRefund" class="btn btn-outline-warning btn-sm" :class="{ 'me-auto': !canVoid }" @click="startRefund"><i class="bi bi-arrow-counterclockwise me-1"></i>Refund</button>
-        <button class="btn btn-outline-primary btn-sm" @click="reprint"><i class="bi bi-printer me-1"></i>Reprint</button>
+        <button class="btn btn-outline-primary btn-sm" @click="reprint"><i class="bi bi-printer me-1"></i>Reprint<span v-if="usesRawBT(auth)" class="small"> (RawBT)</span></button>
         <button class="btn btn-light btn-sm" @click="emit('close')">Isara</button>
       </template>
       <template v-else-if="sale">

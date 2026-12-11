@@ -177,7 +177,7 @@ export const GUIDE = {
   settings: {
     title: "Settings", roles: "admin",
     intro: "Profile ng negosyo, uri ng negosyo, features at mga patakaran sa POS.",
-    steps: ["Profile: pangalan, address at contact (lalabas sa resibo).", "Uri ng negosyo: pindutin ang 'Gamitin ang default features'. Para magdagdag ng negosyo o branch, humiling sa Add-ons (may dagdag na bayad, kailangan ng approval).", "POS at payments: paraan ng bayad, max discount, at patakaran sa utang."],
+    steps: ["Profile: pangalan, address at contact (lalabas sa resibo).", "Uri ng negosyo: pindutin ang 'Gamitin ang default features'. Para magdagdag ng negosyo o branch, humiling sa Add-ons (may dagdag na bayad, kailangan ng approval).", "POS at payments: paraan ng bayad, max discount, at patakaran sa utang.", "Printer: RawBT para sa Android + Bluetooth thermal printer (sundan ang 4 na hakbang), at cash drawer na bubukas sa benta na may cash."],
     tips: ["Hindi inirerekomenda ang negative stock."],
   },
   audit: { title: "Audit Log", roles: "admin", intro: "Sino, ano at kailan para sa mahahalagang aksyon (presyo, stock, void, refund, approval).", steps: ["Salain ayon sa aksyon o petsa."], tips: ["Hindi nabubura ang audit log."] },

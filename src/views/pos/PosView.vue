@@ -4,7 +4,7 @@ import api, { errMsg } from "../../services/api.js";
 import { useAuthStore } from "../../stores/auth.js";
 import { pesoC, fmtM, newKey } from "../../utils/qty.js";
 import { PAYMENT_LABELS } from "../../utils/labels.js";
-import { printElement } from "../../utils/print.js";
+import { printSaleReceipt, openDrawer, hasCash, usesRawBT } from "../../utils/printer.js";
 import ProductPicker from "../../components/ProductPicker.vue";
 import AppModal from "../../components/AppModal.vue";
 import ApprovalFields from "../../components/ApprovalFields.vue";
@@ -288,7 +288,11 @@ function newSale() {
   done.value = null;
   focusSearch();
 }
-const printReceipt = () => printElement(receiptEl.value?.$el, done.value?.receipt?.width || 58);
+const printReceipt = () => printSaleReceipt(auth, { el: receiptEl.value?.$el, sale: done.value.sale, receipt: done.value.receipt });
+const rawbt = computed(() => usesRawBT(auth));
+// Cash drawer (nakakabit sa printer): bubukas sa bagong benta na may cash — hindi sa reprint
+const drawerOpened = ref(false);
+watch(done, (d) => { drawerOpened.value = !!d && hasCash(d.sale) && openDrawer(auth); });
 
 // ------------------------------------------------------------------ keyboard
 function onKey(e) {
@@ -502,7 +506,8 @@ onBeforeUnmount(() => {
         <ReceiptPaper ref="receiptEl" :sale="done.sale" :receipt="done.receipt" />
       </div>
       <template #footer>
-        <button class="btn btn-outline-primary" @click="printReceipt"><i class="bi bi-printer me-1"></i>I-print</button>
+        <span v-if="drawerOpened" class="small text-muted me-auto"><i class="bi bi-inbox me-1"></i>Binuksan ang cash drawer</span>
+        <button class="btn btn-outline-primary" @click="printReceipt"><i class="bi bi-printer me-1"></i>I-print<span v-if="rawbt" class="small"> (RawBT)</span></button>
         <button class="btn btn-primary" @click="newSale"><i class="bi bi-plus-lg me-1"></i>Bagong benta (Enter)</button>
       </template>
     </AppModal>

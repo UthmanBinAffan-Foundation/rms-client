@@ -4,6 +4,7 @@ import api, { errMsg } from "../../services/api.js";
 import { useAuthStore } from "../../stores/auth.js";
 import { BUSINESS_TYPES, FEATURE_LABELS, PAYMENT_LABELS } from "../../utils/labels.js";
 import AddonsCard from "../../components/AddonsCard.vue";
+import PrinterSettingsCard from "../../components/PrinterSettingsCard.vue";
 
 const auth = useAuthStore();
 const loading = ref(true);
@@ -17,6 +18,7 @@ const form = reactive({
   enabledBusinessTypes: [], primaryBusinessType: "",
   features: {}, allowNegativeStock: false, enabledPaymentMethods: [],
   cashierMaxDiscountPct: 0, creditLimitPolicy: "BLOCK", cashierCanPayout: false, expiryWarnDays: 30,
+  printing: { method: "BROWSER", cashDrawer: false, drawerPin: 2 },
 });
 
 async function load() {
@@ -29,6 +31,7 @@ async function load() {
     form.enabledBusinessTypes = [...data.tenant.enabledBusinessTypes];
     form.primaryBusinessType = data.tenant.primaryBusinessType || "";
     form.features = { ...data.settings.features };
+    form.printing = { method: "BROWSER", cashDrawer: false, drawerPin: 2, ...(data.settings.printing || {}) };
     for (const k of ["allowNegativeStock", "enabledPaymentMethods", "cashierMaxDiscountPct", "creditLimitPolicy", "cashierCanPayout", "expiryWarnDays"]) form[k] = data.settings[k] ?? form[k];
   } catch (e) {
     error.value = errMsg(e);
@@ -158,6 +161,8 @@ onMounted(load);
           </div>
         </div>
       </div>
+
+      <PrinterSettingsCard v-model="form.printing" />
 
       <AddonsCard />
 
