@@ -1,5 +1,6 @@
 <script setup>
 import { ref, reactive, computed, onMounted, onUnmounted } from "vue";
+import AddonRequestsCard from "../../components/superadmin/AddonRequestsCard.vue";
 import api, { errMsg } from "../../services/api.js";
 import { useAuthStore } from "../../stores/auth.js";
 import AppModal from "../../components/AppModal.vue";
@@ -276,6 +277,7 @@ const billingSaving = ref(false);
 const feeForm = reactive({ tenantId: "", monthlyFee: "" });
 const payments = ref([]);
 const paymentsPending = ref(0);
+const addonsPending = ref(0); // hiling na dagdag na negosyo / branch
 const paymentFilter = ref("");
 async function fetchBillingSettings() {
   try { Object.assign(billingSettings, (await api.get("/superadmin/billing-settings")).data); } catch (e) { fail(e); }
@@ -427,6 +429,7 @@ onUnmounted(() => clearInterval(onlineTimer));
           <span class="nav-divider">|</span>
           <a href="#announcements-section" class="nav-link-jump" @click.prevent="jump('announcements-section')"><i class="bi bi-megaphone me-1"></i>Announcements</a>
           <span class="nav-divider">|</span>
+          <a href="#addons-section" class="nav-link-jump" @click.prevent="jump('addons-section')"><i class="bi bi-plus-square me-1"></i>Add-ons</a>
           <a href="#billing-section" class="nav-link-jump" @click.prevent="jump('billing-section')"><i class="bi bi-cash-coin me-1"></i>Billing</a>
           <span class="nav-divider">|</span>
           <a href="#activity-logs-section" class="nav-link-jump" @click.prevent="jump('activity-logs-section')"><i class="bi bi-journal-text me-1"></i>Logs</a>
@@ -478,6 +481,7 @@ onUnmounted(() => clearInterval(onlineTimer));
           <span class="badge bg-success fs-6">🟢 {{ totalOnlineTenants }}</span>
           <span class="small text-muted">tenant{{ totalOnlineTenants !== 1 ? "s" : "" }} online ngayon</span>
           <span v-if="paymentsPending" class="badge bg-warning text-dark ms-2" role="button" @click="jump('billing-section')"><i class="bi bi-cash-coin me-1"></i>{{ paymentsPending }} bayad na naghihintay</span>
+          <span v-if="addonsPending" class="badge bg-info text-dark ms-2" role="button" @click="jump('addons-section')"><i class="bi bi-plus-square me-1"></i>{{ addonsPending }} hiling na add-on</span>
           <button class="btn btn-sm btn-outline-secondary ms-auto" title="I-refresh ang online" aria-label="I-refresh ang online" @click="fetchOnlineSessions"><i class="bi bi-arrow-clockwise"></i></button>
         </div>
       </div>
@@ -645,6 +649,8 @@ onUnmounted(() => clearInterval(onlineTimer));
           </div>
         </div>
       </div>
+
+      <AddonRequestsCard @changed="(n) => { addonsPending = n; fetchTenants(); }" />
 
       <!-- Billing & Payments Section -->
       <div id="billing-section" class="card shadow-sm border-0 rounded-4 mt-4">
@@ -1049,7 +1055,7 @@ onUnmounted(() => clearInterval(onlineTimer));
 .nav-link-jump:hover { color: #ffc107 !important; background-color: rgba(255, 193, 7, 0.1); }
 .nav-divider { color: rgba(255, 255, 255, 0.2); font-size: 0.8rem; pointer-events: none; }
 
-#all-accounts-section, #announcements-section, #billing-section, #activity-logs-section, #security-section, #usage-section {
+#all-accounts-section, #announcements-section, #addons-section, #billing-section, #activity-logs-section, #security-section, #usage-section {
   scroll-margin-top: 4.5rem;
 }
 

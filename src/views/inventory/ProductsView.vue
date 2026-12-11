@@ -4,6 +4,7 @@ import api, { errMsg } from "../../services/api.js";
 import { useAuthStore } from "../../stores/auth.js";
 import AppModal from "../../components/AppModal.vue";
 import { pesoC, inputC, inputM, fmtM, UNIT_PRESETS, BIG_UNIT_PRESETS } from "../../utils/qty.js";
+import { businessTypeLabel } from "../../utils/labels.js";
 
 // ============================================================================
 // Products & Pricing (ADMIN). Ang presyo ay kada unit (kg, sako, piraso, case).
@@ -59,7 +60,7 @@ const blankUnit = (code = "", label = "", factor = "") => ({ code, label, factor
 function openNew() {
   const rice = auth.tenant?.enabledBusinessTypes?.includes("BIGASAN") && filters.category && catName(filters.category).toLowerCase().includes("bigas");
   Object.assign(form, {
-    name: "", sku: "", category: filters.category || "", brand: "", riceVariety: "", aliases: "", barcodes: "",
+    name: "", sku: "", category: filters.category || "", brand: "", riceVariety: "", aliases: "", barcodes: "", bizTag: "",
     baseCode: rice ? "kg" : "pc", baseLabel: rice ? "Kilo" : "Piraso", allowFraction: !!rice, reorderPoint: "", trackExpiry: false,
     base: blankUnit(), extra: [], active: true,
   });
@@ -75,7 +76,7 @@ function openEdit(p) {
     barcode: u.barcode || "", sell: u.sell, buy: u.buy,
   });
   Object.assign(form, {
-    name: p.name, sku: p.sku || "", category: p.category || "", brand: p.brand || "", riceVariety: p.riceVariety || "",
+    name: p.name, sku: p.sku || "", category: p.category || "", brand: p.brand || "", riceVariety: p.riceVariety || "", bizTag: p.businessTags?.[0] || "",
     aliases: (p.aliases || []).join(", "), barcodes: (p.barcodes || []).join(", "),
     baseCode: p.baseUnit.code, baseLabel: p.baseUnit.label, allowFraction: p.allowFraction,
     reorderPoint: p.reorderPointM ? inputM(p.reorderPointM) : "", trackExpiry: !!p.trackExpiry,
@@ -114,6 +115,7 @@ async function save() {
     });
     const body = {
       name: form.name, sku: form.sku, category: form.category || null, brand: form.brand, riceVariety: form.riceVariety,
+      ...(multiBiz.value ? { businessTags: form.bizTag ? [form.bizTag] : [] } : {}),
       aliases: form.aliases, barcodes: form.barcodes,
       baseUnit: { code: form.baseCode, label: form.baseLabel }, allowFraction: form.allowFraction,
       reorderPoint: form.reorderPoint || "0",
@@ -146,6 +148,9 @@ async function toggleArchive(p) {
 // Categories
 // ---------------------------------------------------------------------------
 const catModal = ref(false);
+// Multi-business: uri ng negosyo ng produkto/category (para sa report kada negosyo)
+const bizTypes = computed(() => auth.tenant?.enabledBusinessTypes || []);
+const multiBiz = computed(() => bizTypes.value.length > 1);
 const newCat = ref("");
 const catErr = ref("");
 async function addCategory() {
@@ -359,6 +364,13 @@ onMounted(async () => {
             <option v-for="c in categories.filter((x) => x.active || x._id === form.category)" :key="c._id" :value="c._id">{{ c.name }}</option>
           </select>
         </div>
+        <div v-if="multiBiz" class="col-md-4">
+          <label class="form-label small fw-semibold" for="pBiz">Uri ng negosyo</label>
+          <select id="pBiz" v-model="form.bizTag" class="form-select form-select-sm">
+            <option value="">(Sundan ang category)</option>
+            <option v-for="k in bizTypes" :key="k" :value="k">{{ businessTypeLabel(k) }}</option>
+          </select>
+        </div>
         <div class="col-md-4"><label class="form-label small fw-semibold" for="pBrand">Brand</label><input id="pBrand" v-model="form.brand" class="form-control form-control-sm" maxlength="60" /></div>
         <div v-if="f.riceCatalog" class="col-md-4"><label class="form-label small fw-semibold" for="pRice">Uri ng bigas</label><input id="pRice" v-model="form.riceVariety" class="form-control form-control-sm" maxlength="60" placeholder="hal. Dinorado" /></div>
         <div class="col-12"><label class="form-label small fw-semibold" for="pAlias">Ibang tawag (para sa search)</label><input id="pAlias" v-model="form.aliases" class="form-control form-control-sm" placeholder="hiwalayin ng comma" /></div>
@@ -499,6 +511,10 @@ onMounted(async () => {
       <ul class="list-group list-group-flush small">
         <li v-for="c in categories" :key="c._id" class="list-group-item d-flex align-items-center gap-2 px-0" :class="{ 'opacity-50': !c.active }">
           <input :value="c.name" class="form-control form-control-sm" maxlength="60" :aria-label="`Pangalan ng ${c.name}`" @change="patchCategory(c, { name: $event.target.value })" />
+          <select v-if="multiBiz" :value="c.businessTag || ''" class="form-select form-select-sm w-auto" :aria-label="`Uri ng negosyo ng ${c.name}`" @change="patchCategory(c, { businessTag: $event.target.value })">
+            <option value="">(Walang negosyo)</option>
+            <option v-for="k in bizTypes" :key="k" :value="k">{{ businessTypeLabel(k) }}</option>
+          </select>
           <span class="badge text-bg-light border">{{ c.products }}</span>
           <button class="btn btn-sm text-nowrap" :class="c.active ? 'btn-outline-danger' : 'btn-outline-success'" @click="patchCategory(c, { active: !c.active })">{{ c.active ? "Archive" : "Restore" }}</button>
         </li>

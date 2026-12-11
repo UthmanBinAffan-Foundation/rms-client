@@ -1,5 +1,5 @@
 <script setup>
-import { ref, reactive, onMounted } from "vue";
+import { ref, reactive, computed, onMounted } from "vue";
 import api, { errMsg } from "../../services/api.js";
 import { useAuthStore } from "../../stores/auth.js";
 import AppModal from "../../components/AppModal.vue";
@@ -9,6 +9,10 @@ const rows = ref([]);
 const loading = ref(false);
 const error = ref("");
 const showAll = ref(false);
+// Limit ng branch (kontrolado ng SuperAdmin; dagdag sa Settings → Add-ons)
+const limit = ref(0);
+const activeCount = computed(() => rows.value.filter((b) => b.active).length);
+const atLimit = computed(() => !!limit.value && activeCount.value >= limit.value);
 const modal = ref(null); // null | { mode: "new" | "edit", id? }
 const form = reactive({});
 const formErr = ref("");
@@ -21,6 +25,7 @@ async function load() {
   error.value = "";
   try {
     rows.value = (await api.get("/branches", { params: { all: showAll.value ? 1 : undefined } })).data;
+    if (auth.can("settings.manage")) limit.value = (await api.get("/addons")).data.branchLimit || 0;
   } catch (e) {
     error.value = errMsg(e);
   } finally {
@@ -72,7 +77,9 @@ onMounted(load);
         <input id="showAll" v-model="showAll" class="form-check-input" type="checkbox" @change="load" />
         <label class="form-check-label small" for="showAll">Ipakita ang inactive</label>
       </div>
-      <button class="btn btn-primary btn-sm ms-auto" @click="openNew"><i class="bi bi-plus-lg me-1"></i>Bagong Branch</button>
+      <span v-if="limit" class="badge border ms-auto" :class="atLimit ? 'text-bg-warning' : 'text-bg-light'">{{ activeCount }} / {{ limit }} branch</span>
+      <router-link v-if="atLimit" to="/settings#addons" class="btn btn-outline-primary btn-sm" :class="{ 'ms-auto': !limit }"><i class="bi bi-plus-square me-1"></i>Humiling ng dagdag na branch</router-link>
+      <button v-else class="btn btn-primary btn-sm" :class="{ 'ms-auto': !limit }" @click="openNew"><i class="bi bi-plus-lg me-1"></i>Bagong Branch</button>
     </div>
     <div v-if="error" class="alert alert-danger small">{{ error }}</div>
 

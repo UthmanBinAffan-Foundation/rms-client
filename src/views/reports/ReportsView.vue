@@ -20,7 +20,7 @@ const router = useRouter();
 const FIN = auth.can("reports.financial.read");
 
 // Column types: C (pera), MC (cost kada base unit), M (dami + base unit), int, pct, date, dt, text
-const REPORTS = [
+const ALL_REPORTS = [
   { key: "sales-summary", label: "Sales summary", icon: "bi-graph-up", range: true, cols: [
     { k: "day", l: "Araw", t: "text" }, { k: "count", l: "Benta", t: "int" }, { k: "grossC", l: "Gross", t: "C" },
     { k: "discountC", l: "Discount", t: "C" }, { k: "refundedC", l: "Refunds", t: "C" }, { k: "netC", l: "Net sales", t: "C" },
@@ -60,7 +60,21 @@ const REPORTS = [
     { k: "d61_90", l: "61–90", t: "C" }, { k: "d90p", l: "90+", t: "C" }, { k: "totalC", l: "Kabuuan", t: "C" },
   ] },
   { key: "profit", label: "Profit estimate", icon: "bi-calculator", range: true, fin: true, cols: [] },
-].filter((r) => !r.fin || FIN);
+  // Multi-business / multi-branch
+  { key: "by-business", label: "Kada uri ng negosyo", icon: "bi-shop-window", range: true, cols: [
+    { k: "name", l: "Negosyo", t: "text" }, { k: "count", l: "Benta", t: "int" }, { k: "products", l: "Produkto", t: "int" },
+    { k: "discountC", l: "Discount", t: "C" }, { k: "netC", l: "Net sales", t: "C" }, { k: "sharePct", l: "Bahagi", t: "pct" },
+    { k: "cogsC", l: "Cost", t: "C", fin: true }, { k: "profitC", l: "Gross profit", t: "C", fin: true }, { k: "marginPct", l: "Margin", t: "pct", fin: true },
+  ] },
+  { key: "branch-compare", label: "Paghahambing ng branch", icon: "bi-columns-gap", range: true, allOnly: true, multiBranch: true, cols: [
+    { k: "name", l: "Branch", t: "text" }, { k: "count", l: "Benta", t: "int" }, { k: "avgTicketC", l: "Avg / benta", t: "C" },
+    { k: "netC", l: "Net sales", t: "C" }, { k: "sharePct", l: "Bahagi", t: "pct" },
+    { k: "profitC", l: "Gross profit", t: "C", fin: true }, { k: "marginPct", l: "Margin", t: "pct", fin: true },
+    { k: "expensesC", l: "Expenses", t: "C", fin: true }, { k: "netProfitC", l: "Net profit", t: "C", fin: true }, { k: "stockValueC", l: "Halaga ng stock", t: "C", fin: true },
+  ] },
+];
+// Computed: ang bilang ng branch ay nare-refresh pagka-load (MainLayout → refreshMe)
+const REPORTS = computed(() => ALL_REPORTS.filter((r) => (!r.fin || FIN) && (!r.multiBranch || auth.branches.length > 1)));
 
 const today = businessDay();
 const shift = (day, n) => businessDay(new Date(new Date(`${day}T12:00:00+08:00`).getTime() + n * 86400000));
@@ -76,7 +90,7 @@ const PRESETS = [
   } },
 ];
 
-const current = ref(REPORTS.find((r) => r.key === route.query.r) || REPORTS[0]);
+const current = ref(ALL_REPORTS.find((r) => r.key === route.query.r && (!r.fin || FIN)) || ALL_REPORTS[0]);
 const f = reactive({ from: today, to: today, all: false });
 const data = ref(null);
 const loading = ref(false);
@@ -165,7 +179,7 @@ onMounted(load);
   <div>
     <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
       <h5 class="fw-bold mb-0"><i class="bi bi-bar-chart-line me-2"></i>Reports</h5>
-      <span class="badge text-bg-light border"><i class="bi bi-geo-alt me-1"></i>{{ f.all ? "Lahat ng branch" : auth.activeBranch?.name }}</span>
+      <span class="badge text-bg-light border"><i class="bi bi-geo-alt me-1"></i>{{ f.all || current.allOnly ? "Lahat ng branch" : auth.activeBranch?.name }}</span>
     </div>
 
     <div class="row g-3">
@@ -190,7 +204,7 @@ onMounted(load);
                   <button v-for="p in PRESETS" :key="p.l" type="button" class="btn btn-outline-secondary" @click="preset(p)">{{ p.l }}</button>
                 </div>
               </template>
-              <div v-if="auth.branches.length > 1" class="form-check ms-1 mb-1">
+              <div v-if="auth.branches.length > 1 && !current.allOnly" class="form-check ms-1 mb-1">
                 <input id="rAll" v-model="f.all" class="form-check-input" type="checkbox" />
                 <label class="form-check-label small" for="rAll">Lahat ng branch</label>
               </div>
@@ -249,7 +263,7 @@ onMounted(load);
                         <td v-for="c in cols" :key="c.k" :class="[{ 'text-end text-nowrap': isNum(c) }, negClass(r, c)]">{{ fmt(r, c) }}</td>
                       </tr>
                     </tbody>
-                    <tfoot v-if="data.totals && rows.length && ['sales-summary', 'product-sales', 'purchases', 'expenses', 'receivables'].includes(current.key)" class="fw-bold">
+                    <tfoot v-if="data.totals && rows.length && ['sales-summary', 'product-sales', 'purchases', 'expenses', 'receivables', 'by-business', 'branch-compare'].includes(current.key)" class="fw-bold">
                       <tr>
                         <td v-for="(c, i) in cols" :key="c.k" :class="{ 'text-end': isNum(c) }">
                           {{ i === 0 ? "Kabuuan" : c.t === "C" && data.totals[c.k] !== undefined ? pesoC(data.totals[c.k]) : c.t === "int" && data.totals[c.k] !== undefined ? data.totals[c.k] : "" }}
@@ -284,6 +298,10 @@ onMounted(load);
                     <table class="table table-sm small"><tbody><tr v-for="t in data.byType" :key="t.type"><td>{{ MOVEMENT_LABELS[t.type] || t.type }} <span class="text-muted">({{ t.count }})</span></td><td class="text-end text-success">+{{ fmtM(t.inM) }}</td><td class="text-end text-danger">−{{ fmtM(t.outM) }}</td></tr></tbody></table>
                   </div>
                 </div>
+                <div v-if="current.key === 'by-business' && data.untagged" class="alert alert-warning small py-2">
+                  <i class="bi bi-tag me-1"></i>May benta na "Walang tag". Lagyan ng uri ng negosyo ang produkto (Products → Business tags) o ang kategorya nito para mahati nang tama.
+                </div>
+                <div v-if="['by-business', 'branch-compare'].includes(current.key) && FIN" class="small text-muted"><i class="bi bi-info-circle me-1"></i>Ang cost ay ang average cost sa oras ng benta (tantiya).<span v-if="current.key === 'branch-compare'"> Ang halaga ng stock ay sa kasalukuyan, hindi sa petsang napili.</span></div>
                 <div v-if="current.key === 'product-sales' && FIN" class="small text-muted"><i class="bi bi-info-circle me-1"></i>Ang cost ay ang average cost sa oras ng benta (tantiya).</div>
               </template>
               <div class="small text-muted mt-2">Ginawa: {{ new Date(data.generatedAt).toLocaleString("en-PH", { timeZone: "Asia/Manila" }) }}</div>

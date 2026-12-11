@@ -160,13 +160,13 @@ export const GUIDE = {
     title: "Reports", roles: "admin",
     intro: "Benta, produkto, stock, shift, purchases, gastos, utang at tubo.",
     steps: ["Pumili ng report sa kaliwa.", "Piliin ang petsa (o Ngayon, 7 araw, Ngayong buwan…).", "CSV para sa Excel. Print / PDF para sa papel."],
-    tips: ["Tantiya lang ang Profit estimate (average cost sa oras ng benta).", "I-check ang 'Lahat ng branch' para sa kabuuan."],
+    tips: ["Tantiya lang ang Profit estimate (average cost sa oras ng benta).", "I-check ang 'Lahat ng branch' para sa kabuuan.", "Kada uri ng negosyo: hati ng benta at tubo (hal. Bigasan vs Sari-sari). Lagyan ng uri ng negosyo ang produkto o category para walang 'Walang tag'.", "Paghahambing ng branch: lahat ng branch magkakatabi."],
   },
   branches: {
     title: "Branches", roles: "admin",
     intro: "Mga tindahan o puwesto mo, at ang setting ng resibo.",
     steps: ["Bagong Branch: Code (hal. PLK), pangalan, address at contact.", "Resibo: lapad (58mm o 80mm), header at footer."],
-    tips: ["Ang aktibong branch (sa sidebar) ang tinitingnan at binebentahan mo.", "Hindi puwedeng i-deactivate ang huling branch."],
+    tips: ["Ang aktibong branch (sa sidebar) ang tinitingnan at binebentahan mo.", "Hindi puwedeng i-deactivate ang huling branch.", "May limit ang bilang ng branch. Para magdagdag, humiling sa Settings → Add-ons."],
   },
   users: {
     title: "Manage Users", roles: "admin",
@@ -177,7 +177,7 @@ export const GUIDE = {
   settings: {
     title: "Settings", roles: "admin",
     intro: "Profile ng negosyo, uri ng negosyo, features at mga patakaran sa POS.",
-    steps: ["Profile: pangalan, address at contact (lalabas sa resibo).", "Uri ng negosyo: puwedeng marami. Pindutin ang 'Gamitin ang default features'.", "POS at payments: paraan ng bayad, max discount, at patakaran sa utang."],
+    steps: ["Profile: pangalan, address at contact (lalabas sa resibo).", "Uri ng negosyo: pindutin ang 'Gamitin ang default features'. Para magdagdag ng negosyo o branch, humiling sa Add-ons (may dagdag na bayad, kailangan ng approval).", "POS at payments: paraan ng bayad, max discount, at patakaran sa utang."],
     tips: ["Hindi inirerekomenda ang negative stock."],
   },
   audit: { title: "Audit Log", roles: "admin", intro: "Sino, ano at kailan para sa mahahalagang aksyon (presyo, stock, void, refund, approval).", steps: ["Salain ayon sa aksyon o petsa."], tips: ["Hindi nabubura ang audit log."] },
@@ -201,7 +201,7 @@ export const FAQ = [
 // Mga hakbang ng Setup Wizard (ang "done" ay galing sa /api/setup)
 export const SETUP_STEPS = {
   profile: { title: "Profile ng negosyo", icon: "bi-shop", desc: "Pangalan, may-ari, address at contact. Lalabas ito sa resibo.", inline: "profile" },
-  business: { title: "Uri ng negosyo at features", icon: "bi-grid", desc: "Piliin ang lahat ng uri ng negosyo mo. Ito ang magse-set ng default na features (sako/kg, barcode, utang…).", inline: "business" },
+  business: { title: "Uri ng negosyo at features", icon: "bi-grid", desc: "Ang uri ng negosyo mo ang magse-set ng default na features (sako/kg, barcode, utang…).", inline: "business" },
   payments: { title: "Bayad at patakaran sa POS", icon: "bi-credit-card", desc: "Paraan ng bayad, max discount ng cashier nang walang PIN, at patakaran kapag lampas sa credit limit.", inline: "payments" },
   pin: { title: "Admin PIN", icon: "bi-shield-lock", desc: "4–6 na numero na ilalagay mo sa POS para i-approve ang void, refund, malaking discount at utang na lampas sa limit.", inline: "pin" },
   branch: { title: "Branch at resibo", icon: "bi-receipt", desc: "Address ng tindahan at itsura ng resibo (58mm o 80mm, footer). Magdagdag ng branch sa Branches page kung marami.", inline: "branch" },

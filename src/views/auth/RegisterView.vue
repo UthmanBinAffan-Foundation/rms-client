@@ -4,7 +4,7 @@ import api, { errMsg } from "../../services/api.js";
 import { BUSINESS_TYPES } from "../../utils/labels.js";
 
 // Self-registration (✅ Phase 6a): PENDING hanggang i-approve ng SuperAdmin; walang auto-login.
-const form = reactive({ enabledBusinessTypes: [], businessName: "", slug: "", ownerName: "", contactNumber: "", address: "", email: "", username: "", password: "", confirm: "" });
+const form = reactive({ businessType: "", businessName: "", slug: "", ownerName: "", contactNumber: "", address: "", email: "", username: "", password: "", confirm: "" });
 const slugState = ref(null); // { available, reason }
 const error = ref("");
 const busy = ref(false);
@@ -32,7 +32,8 @@ async function submit() {
   if (form.password !== form.confirm) { error.value = "Hindi magkapareho ang password."; return; }
   busy.value = true;
   try {
-    const { confirm, ...body } = form;
+    const { confirm, businessType, ...rest } = form;
+    const body = { ...rest, enabledBusinessTypes: [businessType], primaryBusinessType: businessType };
     done.value = (await api.post("/auth/register", body)).data;
   } catch (e) {
     error.value = errMsg(e, "Hindi ma-register.");
@@ -75,12 +76,13 @@ async function submit() {
               </div>
             </div>
             <div class="col-12">
-              <label class="form-label small fw-semibold">Uri ng negosyo * <span class="text-muted fw-normal">(pwedeng marami)</span></label>
-              <div class="d-flex flex-wrap gap-2">
-                <label v-for="bt in BUSINESS_TYPES" :key="bt.key" class="btn btn-sm" :class="form.enabledBusinessTypes.includes(bt.key) ? 'btn-primary' : 'btn-outline-secondary'">
-                  <input v-model="form.enabledBusinessTypes" type="checkbox" class="d-none" :value="bt.key" /><i :class="['bi', bt.icon, 'me-1']"></i>{{ bt.label }}
+              <label class="form-label small fw-semibold">Uri ng negosyo * <span class="text-muted fw-normal">(pumili ng isa)</span></label>
+              <div class="d-flex flex-wrap gap-2" role="radiogroup" aria-label="Uri ng negosyo">
+                <label v-for="bt in BUSINESS_TYPES" :key="bt.key" class="btn btn-sm" :class="form.businessType === bt.key ? 'btn-primary' : 'btn-outline-secondary'">
+                  <input v-model="form.businessType" type="radio" name="bizType" class="d-none" :value="bt.key" /><i :class="['bi', bt.icon, 'me-1']"></i>{{ bt.label }}
                 </label>
               </div>
+              <div class="form-text">Kasama ang isang uri ng negosyo at isang branch. Puwedeng magdagdag pagkatapos (Settings → Add-ons, may dagdag na bayad).</div>
             </div>
             <div class="col-sm-6">
               <label class="form-label small fw-semibold" for="rOwner">May-ari</label>
@@ -116,7 +118,7 @@ async function submit() {
             </div>
           </div>
           <button type="submit" class="btn btn-primary w-100 fw-semibold mt-3"
-            :disabled="busy || !form.enabledBusinessTypes.length || form.password.length < 8 || (slugState && !slugState.available)">
+            :disabled="busy || !form.businessType || form.password.length < 8 || (slugState && !slugState.available)">
             <span v-if="busy" class="spinner-border spinner-border-sm me-2"></span>Mag-register
           </button>
           <div class="text-center small mt-3">May account na? <router-link to="/login" class="fw-semibold">Mag-login</router-link></div>

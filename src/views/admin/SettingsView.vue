@@ -3,6 +3,7 @@ import { ref, reactive, onMounted } from "vue";
 import api, { errMsg } from "../../services/api.js";
 import { useAuthStore } from "../../stores/auth.js";
 import { BUSINESS_TYPES, FEATURE_LABELS, PAYMENT_LABELS } from "../../utils/labels.js";
+import AddonsCard from "../../components/AddonsCard.vue";
 
 const auth = useAuthStore();
 const loading = ref(true);
@@ -91,10 +92,9 @@ onMounted(load);
       <div class="card border-0 shadow-sm mb-3">
         <div class="card-body">
           <h6 class="fw-bold">Uri ng negosyo</h6>
-          <div class="d-flex flex-wrap gap-2 mb-2">
-            <label v-for="bt in BUSINESS_TYPES" :key="bt.key" class="btn btn-sm" :class="form.enabledBusinessTypes.includes(bt.key) ? 'btn-primary' : 'btn-outline-secondary'">
-              <input v-model="form.enabledBusinessTypes" type="checkbox" class="d-none" :value="bt.key" /><i :class="['bi', bt.icon, 'me-1']"></i>{{ bt.label }}
-            </label>
+          <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+            <span v-for="bt in BUSINESS_TYPES.filter((b) => form.enabledBusinessTypes.includes(b.key))" :key="bt.key" class="badge text-bg-primary fw-normal py-2 px-3"><i :class="['bi', bt.icon, 'me-1']"></i>{{ bt.label }}</span>
+            <a href="#addons" class="small ms-1">Magdagdag (Add-ons)</a>
           </div>
           <div class="d-flex flex-wrap align-items-center gap-2">
             <label class="small" for="sPrimary">Pangunahin:</label>
@@ -158,6 +158,8 @@ onMounted(load);
           </div>
         </div>
       </div>
+
+      <AddonsCard />
 
       <button class="btn btn-primary" :disabled="busy || !form.enabledBusinessTypes.length" @click="save">
         <span v-if="busy" class="spinner-border spinner-border-sm me-1"></span>I-save ang Settings

@@ -256,12 +256,10 @@ onMounted(async () => {
 
           <!-- BUSINESS TYPES + FEATURES -->
           <form v-else-if="step.inline === 'business'" @submit.prevent="saveBusiness">
-            <div class="small fw-semibold mb-1">Uri ng negosyo (puwedeng marami)</div>
-            <div class="d-flex flex-wrap gap-2 mb-2">
-              <template v-for="bt in BUSINESS_TYPES" :key="bt.key">
-                <input :id="`wbt-${bt.key}`" v-model="biz.enabledBusinessTypes" type="checkbox" class="btn-check" :value="bt.key" autocomplete="off" />
-                <label class="btn btn-sm" :class="biz.enabledBusinessTypes.includes(bt.key) ? 'btn-primary' : 'btn-outline-secondary'" :for="`wbt-${bt.key}`"><i :class="['bi', bt.icon, 'me-1']"></i>{{ bt.label }}</label>
-              </template>
+            <div class="small fw-semibold mb-1">Uri ng negosyo</div>
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+              <span v-for="bt in BUSINESS_TYPES.filter((b) => biz.enabledBusinessTypes.includes(b.key))" :key="bt.key" class="badge text-bg-primary fw-normal py-2 px-3"><i :class="['bi', bt.icon, 'me-1']"></i>{{ bt.label }}</span>
+              <router-link to="/settings#addons" class="small">Magdagdag (Add-ons)</router-link>
             </div>
             <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
               <label class="small" for="wPrimary">Pangunahin:</label>
