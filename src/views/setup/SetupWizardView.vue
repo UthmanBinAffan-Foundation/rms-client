@@ -347,7 +347,14 @@ onMounted(async () => {
             <div class="col-md-5"><label class="form-label small fw-semibold" for="wPCat">Category</label>
               <select id="wPCat" v-model="prod.category" class="form-select form-select-sm"><option value="">—</option><option v-for="c in categories" :key="c._id" :value="c._id">{{ c.name }}</option></select></div>
             <div class="col-6 col-md-4"><label class="form-label small fw-semibold" for="wPPrice">Presyo kada {{ PRODUCT_PRESETS[prod.preset]?.base.label.toLowerCase() }} (₱) *</label><input id="wPPrice" v-model="prod.price" type="number" min="0" step="0.01" class="form-control form-control-sm" required /></div>
-            <div class="col-6 col-md-4"><label class="form-label small fw-semibold" for="wPReorder">Reorder point</label><input id="wPReorder" v-model="prod.reorder" type="number" min="0" class="form-control form-control-sm" /></div>
+            <div class="col-6 col-md-4">
+              <label class="form-label small fw-semibold" for="wPReorder">Reorder point <span class="fw-normal text-muted">(optional)</span></label>
+              <div class="input-group input-group-sm">
+                <input id="wPReorder" v-model="prod.reorder" type="number" min="0" :step="PRODUCT_PRESETS[prod.preset]?.allowFraction ? '0.001' : '1'" class="form-control" placeholder="hal. 10" aria-describedby="wPReorderHelp" />
+                <span class="input-group-text">{{ PRODUCT_PRESETS[prod.preset]?.base.label.toLowerCase() }}</span>
+              </div>
+              <div id="wPReorderHelp" class="form-text">Babala kapag ganito na lang ang natitirang stock. Blangko = walang babala.</div>
+            </div>
             <div v-if="features.barcodeScanning" class="col-md-4"><label class="form-label small fw-semibold" for="wPBar">Barcode</label><input id="wPBar" v-model.trim="prod.barcode" class="form-control form-control-sm" /></div>
             <div class="col-12">
               <div class="form-check small"><input id="wPBig" v-model="prod.useBig" class="form-check-input" type="checkbox" /><label class="form-check-label" for="wPBig">May mas malaking unit (sako, case, box…)</label></div>
