@@ -32,3 +32,6 @@
 @media print {
   .table-responsive { max-height: none !important; overflow: visible !important; }
 }
+
+/* Logo ng app (public/icons/logo-96.png) */
+.app-logo { display: inline-block; vertical-align: middle; object-fit: contain; flex-shrink: 0; }

@@ -8,9 +8,10 @@ export default defineConfig({
     vue(),
     VitePWA({
       registerType: "prompt",
-      includeAssets: ["icons/apple-touch-icon.png", "icons/favicon-64.png"],
+      includeAssets: ["icons/apple-touch-icon.png", "icons/favicon-32.png", "icons/favicon-64.png", "icons/logo-96.png"],
       workbox: {
         globPatterns: ["**/*.{js,css,html,svg,png,woff2}"],
+        globIgnores: ["**/icons/icon-logo.*"], // pinagkunan lang ng mga icon
         navigateFallback: "/index.html",
         // Huwag i-cache ang API (laging live ang benta at stock)
         navigateFallbackDenylist: [/^\/api\//],

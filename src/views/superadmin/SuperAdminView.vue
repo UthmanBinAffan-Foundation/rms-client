@@ -417,7 +417,7 @@ onUnmounted(() => clearInterval(onlineTimer));
     <nav class="navbar bg-dark px-3 px-md-4 py-2 sticky-top shadow-sm">
       <div class="container-fluid p-0 d-flex align-items-center justify-content-between gap-2">
         <div class="d-flex align-items-center gap-2 flex-shrink-0">
-          <i class="bi bi-shield-fill-check text-warning fs-5"></i>
+          <img src="/icons/logo-96.png" alt="" class="app-logo" width="28" height="28" />
           <div>
             <div class="text-white fw-bold lh-1" style="font-size: 0.9rem;">Developer Dashboard</div>
             <div class="text-warning lh-1" style="font-size: 0.7rem;">Super Admin Panel · Retail</div>

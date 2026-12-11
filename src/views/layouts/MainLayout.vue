@@ -73,7 +73,7 @@ watch(() => route.path, () => { if (setupOn.value) setup.load().catch(() => {});
           <i :class="sidebarOpen ? 'bi bi-x-lg' : 'bi bi-list'" style="font-size: 1.2rem;"></i>
         </button>
         <div class="min-w-0">
-          <div class="text-white fw-bold lh-1 small text-truncate"><i class="bi bi-shop me-1"></i>{{ auth.businessName || "RDT Retail" }}</div>
+          <div class="text-white fw-bold lh-1 small text-truncate"><img src="/icons/logo-96.png" alt="" class="app-logo me-1" width="20" height="20" />{{ auth.businessName || "RDT Retail" }}</div>
           <div class="text-white lh-1 text-truncate" style="font-size: 0.7rem; opacity: 0.85;">
             <i class="bi bi-geo-alt me-1"></i>{{ auth.activeBranch?.name || "—" }}
           </div>
@@ -94,7 +94,7 @@ watch(() => route.path, () => { if (setupOn.value) setup.load().catch(() => {});
       <div class="p-3 border-bottom border-primary-subtle">
         <div class="d-flex align-items-start justify-content-between">
           <div class="min-w-0">
-            <div class="fw-bold text-truncate"><i class="bi bi-shop me-2"></i>{{ auth.businessName || "RDT Retail" }}</div>
+            <div class="fw-bold text-truncate"><img src="/icons/logo-96.png" alt="" class="app-logo me-2" width="22" height="22" />{{ auth.businessName || "RDT Retail" }}</div>
             <div style="font-size: 0.7rem; opacity: 0.8;">Retail Management System</div>
           </div>
           <button class="btn btn-sm btn-outline-light d-lg-none" aria-label="Isara" @click="sidebarOpen = false"><i class="bi bi-x-lg"></i></button>
@@ -130,7 +130,7 @@ watch(() => route.path, () => { if (setupOn.value) setup.load().catch(() => {});
     <main class="flex-grow-1 min-w-0">
       <div class="bg-white border-bottom px-4 py-2 align-items-center justify-content-between shadow-sm d-none d-lg-flex">
         <h6 class="mb-0 fw-bold text-primary text-truncate">
-          <i class="bi bi-shop me-2"></i>{{ auth.businessName || "RDT Retail" }}
+          <img src="/icons/logo-96.png" alt="" class="app-logo me-2" width="24" height="24" />{{ auth.businessName || "RDT Retail" }}
           <span class="badge text-bg-primary-subtle text-primary-emphasis ms-2 fw-semibold"><i class="bi bi-geo-alt me-1"></i>{{ auth.activeBranch?.name || "—" }}</span>
         </h6>
         <div class="d-flex align-items-center gap-3">

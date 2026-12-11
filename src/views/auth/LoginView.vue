@@ -189,8 +189,8 @@ onMounted(() => { startIntro(); connect(); });
 
       <div class="glass-card">
         <div class="glass-head text-center py-4">
-          <div class="login-logo d-inline-flex align-items-center justify-content-center"><i class="bi bi-shop fs-2"></i></div>
-          <h5 class="fw-bold mb-0 mt-2">RDT Retail</h5>
+          <img src="/icons/logo-96.png" alt="" class="app-logo login-logo" width="72" height="72" />
+          <h5 class="fw-bold mb-0 mt-2">Retail Management System</h5>
           <small class="opacity-75">Sign in to your account</small>
         </div>
 
@@ -314,7 +314,7 @@ onMounted(() => { startIntro(); connect(); });
   .login-bg { align-items: flex-end; padding-bottom: 1.25rem; }
   .glass-head { padding-top: 0.9rem !important; padding-bottom: 0.9rem !important; }
 }
-.login-logo { width: 64px; height: 64px; border-radius: 16px; background: #fff; color: #0d6efd; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3); }
+.login-logo { width: 72px; height: 72px; filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.3)); }
 /* Maliit na spinner sa ibaba — para kita ang buong larawan habang naghihintay */
 .connect-box {
   position: absolute !important;

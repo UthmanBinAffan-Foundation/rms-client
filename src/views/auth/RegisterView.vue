@@ -48,7 +48,7 @@ async function submit() {
     <div class="w-100" style="max-width: 520px;">
       <div class="glass-card">
         <div class="glass-head text-center py-3">
-          <i class="bi bi-shop fs-1"></i>
+          <img src="/icons/logo-96.png" alt="" class="app-logo" width="56" height="56" style="filter: drop-shadow(0 3px 8px rgba(0,0,0,.3));" />
           <h5 class="fw-bold mb-0 mt-1">Mag-register ng Negosyo</h5>
           <small class="opacity-75">RDT Retail Management System</small>
         </div>
