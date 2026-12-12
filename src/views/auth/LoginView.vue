@@ -4,6 +4,7 @@ import { useRouter, useRoute } from "vue-router";
 import { useAuthStore } from "../../stores/auth.js";
 import api, { errMsg } from "../../services/api.js";
 import { isChristmasSeason } from "../../utils/season.js";
+import { BG_KEYS, bgUrls, bgForScreen, savedBgType, saveBgType } from "../../utils/loginBackground.js";
 
 const router = useRouter();
 const route = useRoute();
@@ -22,6 +23,7 @@ const bizOpen = ref(false);
 const bizActive = ref(-1);
 const bizCheckErr = ref(false);
 const normSlug = (v) => String(v || "").toLowerCase().trim();
+const bizTypes = ref(savedBgType()); // { slug: uri ng negosyo o null } — para sa background
 const bizState = computed(() => {
   const s = normSlug(slug.value);
   if (!s) return "blank";
@@ -44,6 +46,7 @@ watch(slug, (v) => {
       const { data } = await api.get("/auth/business-ids", { params: { q: s } });
       if (my !== bizSeq) return;
       bizSuggestions.value = data.rows;
+      bizTypes.value = { ...bizTypes.value, ...Object.fromEntries(data.rows.map((r) => [r.slug, r.type || null])) };
       if (data.rows.some((r) => r.slug === s)) bizValid.value = s;
     } catch {
       if (my === bizSeq) { bizSuggestions.value = []; bizCheckErr.value = true; }
@@ -85,13 +88,26 @@ const reasonMsg = computed(() => ({
 // ===== Background: landscape/portrait; Christmas edition tuwing Dec 1 – Jan 15 (oras sa Pilipinas) =====
 // ?bg=xmas o ?bg=regular — para ma-preview ang kabilang background
 const xmas = computed(() => (route.query.bg === "xmas" ? true : route.query.bg === "regular" ? false : isChristmasSeason()));
+// Ayon sa negosyo ng Business ID; null = default. ?type=BIGASAN — para ma-preview
+const wantedType = computed(() => {
+  const preview = String(route.query.type || "").toUpperCase();
+  return BG_KEYS[preview] ? preview : bizTypes.value[normSlug(slug.value)] || null;
+});
+const shownType = ref(wantedType.value);
+// I-load muna ang bagong larawan bago ipalit, para walang kislap. Kapag hindi ma-load → default.
+watch(wantedType, (t) => {
+  const img = new Image();
+  img.onload = () => { if (wantedType.value === t) shownType.value = t; };
+  img.onerror = () => { if (wantedType.value === t) shownType.value = null; };
+  img.src = bgForScreen(bgUrls(t, xmas.value));
+});
 const bgVars = computed(() => {
-  const p = xmas.value ? "/images/bg-xmas-" : "/images/bg-";
+  const u = bgUrls(shownType.value, xmas.value);
   return {
-    "--bg-land": `url("${p}landscape-1280.webp")`,
-    "--bg-land-lg": `url("${p}landscape-1920.webp")`,
-    "--bg-port": `url("${p}portrait-720.webp")`,
-    "--bg-port-lg": `url("${p}portrait-1080.webp")`,
+    "--bg-land": `url("${u.land}")`,
+    "--bg-land-lg": `url("${u.landLg}")`,
+    "--bg-port": `url("${u.port}")`,
+    "--bg-port-lg": `url("${u.portLg}")`,
   };
 });
 
@@ -112,7 +128,7 @@ function startIntro() {
   if (!m) return go();
   const img = new Image();
   img.onload = go;
-  img.onerror = go;
+  img.onerror = () => { shownType.value = null; go(); };
   img.src = m[1];
   setTimeout(go, 3000); // mabagal ang net: huwag nang hintayin nang matagal ang larawan
 }
@@ -154,6 +170,7 @@ async function handleLogin() {
   try {
     await auth.login({ slug: slug.value, username: username.value, password: password.value });
     localStorage.setItem("lastBusinessId", slug.value.toLowerCase().trim());
+    saveBgType(normSlug(slug.value), bizTypes.value[normSlug(slug.value)]);
     const target = typeof route.query.redirect === "string" ? route.query.redirect : null;
     router.replace(auth.isSuperAdmin ? "/superadmin" : target || auth.homePath);
   } catch (e) {
