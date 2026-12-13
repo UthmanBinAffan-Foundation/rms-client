@@ -1,0 +1,161 @@
+<script setup>
+import { ref, reactive, computed } from "vue";
+import AppModal from "./AppModal.vue";
+import ProductPicker from "./ProductPicker.vue";
+import { barcodeSvg } from "../utils/barcode.js";
+import { printElement } from "../utils/print.js";
+import { pesoC } from "../utils/qty.js";
+
+// ============================================================================
+// Pag-print ng barcode label (Products & Pricing). Isang hilera = isang barcode
+// (base unit o mas malaking unit), may bilang ng kopya. Sticker sa A4 o
+// label printer (isang label kada "pahina").
+// ============================================================================
+const props = defineProps({ products: { type: Array, default: () => [] } });
+const emit = defineEmits(["close"]);
+
+const LAYOUTS = {
+  A4_3X10: { label: "A4 sticker: 3 × 10 (70 × 29.7 mm, 30 bawat sheet)", page: "A4", w: 70, h: 29.7, cols: 3, perPage: 30 },
+  A4_3X8: { label: "A4 sticker: 3 × 8 (70 × 37 mm, 24 bawat sheet)", page: "A4", w: 70, h: 37, cols: 3, perPage: 24 },
+  T40X30: { label: "Label printer: 40 × 30 mm", page: "40mm 30mm", w: 40, h: 30, cols: 1, perPage: 1 },
+  T50X25: { label: "Label printer: 50 × 25 mm", page: "50mm 25mm", w: 50, h: 25, cols: 1, perPage: 1 },
+};
+const opts = reactive({
+  layout: localStorage.getItem("label-layout") || "A4_3X10",
+  showName: true,
+  showPrice: true,
+});
+
+const rows = ref([]); // { key, name, unit, code, priceC, qty }
+const missing = ref([]); // mga produktong walang barcode
+
+// Lahat ng barcode ng produkto: base unit (unit barcode, tapos "Iba pang barcode") at mas malalaking unit
+function addProduct(p) {
+  const found = [];
+  for (const u of p.units || []) {
+    if (!u.sell) continue;
+    const isBase = u.code === p.baseUnit?.code;
+    const code = u.barcode || (isBase ? p.barcodes?.[0] : "");
+    if (code) found.push({ key: `${p._id}:${u.code}`, name: p.name, unit: u.label || u.code, code, priceC: u.priceC, qty: 1 });
+  }
+  if (!found.length) {
+    if (!missing.value.includes(p.name)) missing.value.push(p.name);
+    return;
+  }
+  for (const r of found) if (!rows.value.some((x) => x.key === r.key)) rows.value.push(r);
+}
+props.products.forEach(addProduct);
+
+const total = computed(() => rows.value.reduce((s, r) => s + Math.max(0, Math.floor(Number(r.qty) || 0)), 0));
+const L = computed(() => LAYOUTS[opts.layout]);
+const MAX_LABELS = 600;
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+function labelHtml(r) {
+  const bc = barcodeSvg(r.code, { height: 40 });
+  if (!bc) return "";
+  const name = opts.showName ? `<div class="bl-name">${esc(r.name)}${r.unit ? ` <span class="bl-unit">(${esc(r.unit)})</span>` : ""}</div>` : "";
+  const price = opts.showPrice ? `<div class="bl-price">${esc(pesoC(r.priceC))}</div>` : "";
+  return `<div class="bl-label">${name}<div class="bl-bars">${bc.svg}</div><div class="bl-text">${esc(bc.text)}</div>${price}</div>`;
+}
+const badCodes = computed(() => rows.value.filter((r) => !barcodeSvg(r.code)).map((r) => r.code));
+
+// Buong HTML (may sariling <style>) — iisa para sa preview at sa print
+function sheetHtml(limit = Infinity) {
+  const l = L.value;
+  const labels = [];
+  for (const r of rows.value) {
+    const n = Math.min(Math.max(0, Math.floor(Number(r.qty) || 0)), MAX_LABELS);
+    for (let i = 0; i < n && labels.length < limit; i++) labels.push(labelHtml(r));
+  }
+  const css = `
+    .bl-sheet { font-family: Arial, Helvetica, sans-serif; color: #000; }
+    .bl-page { display: grid; grid-template-columns: repeat(${l.cols}, ${l.w}mm); grid-auto-rows: ${l.h}mm; ${l.cols > 1 ? "width: 210mm; justify-content: center;" : ""} break-after: page; page-break-after: always; }
+    .bl-page:last-child { break-after: auto; page-break-after: auto; }
+    .bl-label { box-sizing: border-box; width: ${l.w}mm; height: ${l.h}mm; padding: 1.5mm 3mm; overflow: hidden;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+    .bl-name { font-size: ${l.h < 28 ? 6.5 : 7.5}pt; font-weight: 700; line-height: 1.1; max-height: 2.2em; overflow: hidden; width: 100%; }
+    .bl-unit { font-weight: 400; }
+    .bl-bars { width: 100%; height: ${Math.max(8, l.h * 0.38).toFixed(1)}mm; margin-top: 0.6mm; }
+    .bl-bars svg { width: 100%; height: 100%; display: block; }
+    .bl-text { font-size: 7pt; letter-spacing: 0.5px; line-height: 1.1; }
+    .bl-price { font-size: ${l.h < 28 ? 9 : 10.5}pt; font-weight: 700; line-height: 1.1; }`;
+  const pages = [];
+  for (let i = 0; i < labels.length; i += l.perPage) pages.push(`<div class="bl-page">${labels.slice(i, i + l.perPage).join("")}</div>`);
+  return `<div class="bl-sheet"><style>${css}</style>${pages.join("")}</div>`;
+}
+const previewHtml = computed(() => sheetHtml(L.value.perPage > 1 ? L.value.perPage : 6));
+
+const err = ref("");
+function print() {
+  err.value = "";
+  if (!total.value) { err.value = "Walang label na ipi-print. Lagyan ng bilang ang kahit isang barcode."; return; }
+  if (total.value > MAX_LABELS) { err.value = `Hanggang ${MAX_LABELS} na label bawat print.`; return; }
+  localStorage.setItem("label-layout", opts.layout);
+  const el = document.createElement("div");
+  el.innerHTML = sheetHtml();
+  printElement(el.firstElementChild, L.value.page, { margin: "0" });
+}
+</script>
+
+<template>
+  <AppModal title="Barcode labels" icon="bi-upc" size="modal-xl" @close="emit('close')">
+    <div class="row g-3">
+      <div class="col-lg-6">
+        <ProductPicker placeholder="Idagdag ang produkto (pangalan o barcode)…" scan @select="(p) => addProduct(p)" />
+        <div v-if="missing.length" class="alert alert-warning py-2 small mt-2 mb-0">
+          <strong>Walang barcode:</strong> {{ missing.join(", ") }}. I-edit ang produkto at pindutin ang <i class="bi bi-magic"></i> sa tabi ng barcode.
+          <button type="button" class="btn btn-link btn-sm p-0 ms-1" @click="missing = []">Isara</button>
+        </div>
+        <div class="table-responsive mt-2" style="max-height: 46vh;">
+          <table class="table table-sm align-middle mb-0">
+            <thead class="small text-muted"><tr><th>Produkto</th><th>Barcode</th><th style="width: 90px;">Kopya</th><th></th></tr></thead>
+            <tbody>
+              <tr v-if="!rows.length"><td colspan="4" class="text-center text-muted small py-4">Maghanap o mag-scan ng produkto sa itaas.</td></tr>
+              <tr v-for="(r, i) in rows" :key="r.key">
+                <td class="small"><div class="fw-semibold">{{ r.name }}</div><div class="text-muted">{{ r.unit }} · {{ pesoC(r.priceC) }}</div></td>
+                <td class="small font-monospace">{{ r.code }}</td>
+                <td><input v-model="r.qty" type="number" min="0" max="600" step="1" class="form-control form-control-sm" :aria-label="`Bilang ng kopya ng ${r.name}`" /></td>
+                <td><button type="button" class="btn btn-sm btn-link text-danger p-0" :aria-label="`Alisin ang ${r.name}`" @click="rows.splice(i, 1)"><i class="bi bi-x-lg"></i></button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div v-if="badCodes.length" class="small text-danger mt-1">Hindi maiprint ang barcode na ito: {{ badCodes.join(", ") }}</div>
+      </div>
+
+      <div class="col-lg-6">
+        <label class="form-label small fw-semibold" for="blLayout">Papel</label>
+        <select id="blLayout" v-model="opts.layout" class="form-select form-select-sm">
+          <option v-for="(l, k) in LAYOUTS" :key="k" :value="k">{{ l.label }}</option>
+        </select>
+        <div class="d-flex gap-3 mt-2 small">
+          <div class="form-check"><input id="blName" v-model="opts.showName" class="form-check-input" type="checkbox" /><label class="form-check-label" for="blName">Pangalan</label></div>
+          <div class="form-check"><input id="blPrice" v-model="opts.showPrice" class="form-check-input" type="checkbox" /><label class="form-check-label" for="blPrice">Presyo</label></div>
+        </div>
+        <div class="small text-muted mt-2">
+          Sa print window: piliin ang tamang printer at papel, <strong>Scale 100%</strong> (hindi "Fit to page"), at walang header/footer.
+        </div>
+        <div class="fw-semibold small mt-3 mb-1">Preview <span class="text-muted fw-normal">({{ L.perPage > 1 ? "unang sheet" : "unang 6 na label" }})</span></div>
+        <div class="bl-preview border rounded-3 bg-white">
+          <div class="bl-preview-inner" :class="{ sheet: L.perPage > 1 }" v-html="previewHtml"></div>
+        </div>
+      </div>
+    </div>
+
+    <template #footer>
+      <div v-if="err" class="text-danger small me-auto">{{ err }}</div>
+      <span class="small text-muted me-2">{{ total }} na label</span>
+      <button type="button" class="btn btn-secondary" @click="emit('close')">Isara</button>
+      <button type="button" class="btn btn-primary" :disabled="!total" @click="print"><i class="bi bi-printer me-1"></i>I-print</button>
+    </template>
+  </AppModal>
+</template>
+
+<style scoped>
+.bl-preview { max-height: 46vh; overflow: auto; padding: 8px; }
+/* A4: paliitin para kasya ang buong lapad ng sheet sa preview */
+.bl-preview-inner.sheet { zoom: 0.55; }
+.bl-preview-inner:not(.sheet) :deep(.bl-page) { display: inline-grid; margin: 4px; outline: 1px dashed #ccc; }
+.bl-preview-inner.sheet :deep(.bl-label) { outline: 1px dashed #ddd; outline-offset: -1px; }
+</style>

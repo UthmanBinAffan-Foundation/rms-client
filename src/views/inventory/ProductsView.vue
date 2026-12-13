@@ -3,6 +3,7 @@ import { ref, reactive, computed, onMounted, watch } from "vue";
 import api, { errMsg } from "../../services/api.js";
 import { useAuthStore } from "../../stores/auth.js";
 import AppModal from "../../components/AppModal.vue";
+import BarcodeLabelsModal from "../../components/BarcodeLabelsModal.vue";
 import { pesoC, inputC, inputM, fmtM, UNIT_PRESETS, BIG_UNIT_PRESETS } from "../../utils/qty.js";
 import { businessTypeLabel } from "../../utils/labels.js";
 import { ICON_GROUPS, iconFor, NO_ICON } from "../../utils/productIcons.js";
@@ -54,6 +55,8 @@ watch(() => [filters.category, filters.status], () => load(1));
 const modal = ref(null); // { id? }
 const form = reactive({});
 const formErr = ref("");
+// Barcode labels: null = sarado; [] o [produkto…] = bukas
+const labels = ref(null);
 const busy = ref(false);
 
 const blankUnit = (code = "", label = "", factor = "") => ({ code, label, factor, price: "", wholesalePrice: "", wholesaleMinQty: "", barcode: "", sell: true, buy: true });
@@ -68,6 +71,23 @@ function openNew() {
   });
   formErr.value = "";
   modal.value = { id: null };
+  // Kusang barcode para sa bagong produkto (puwedeng palitan kung may sariling barcode)
+  if (f.value.barcodeScanning) genBarcode(form.base, { auto: true });
+}
+
+// Gumawa ng barcode na hindi pa gamit (EAN-13 na "20…", pang-loob na gamit ng tindahan)
+const genBusy = ref(false);
+async function genBarcode(unit, { auto = false } = {}) {
+  if (auto && unit.barcode) return;
+  genBusy.value = true;
+  try {
+    const { data } = await api.get("/products/new-barcode");
+    if (!auto || !unit.barcode) { unit.barcode = data.barcodes[0]; unit.autoBarcode = true; }
+  } catch (e) {
+    if (!auto) formErr.value = errMsg(e);
+  } finally {
+    genBusy.value = false;
+  }
 }
 
 function openEdit(p) {
@@ -295,6 +315,7 @@ onMounted(async () => {
       <div class="ms-auto d-flex flex-wrap gap-2">
         <button class="btn btn-outline-secondary btn-sm" @click="catModal = true"><i class="bi bi-folder2 me-1"></i>Categories</button>
         <button class="btn btn-outline-secondary btn-sm" @click="importModal = true; importResult = null; importErr = ''"><i class="bi bi-upload me-1"></i>Import CSV</button>
+        <button v-if="f.barcodeScanning" class="btn btn-outline-secondary btn-sm" @click="labels = []"><i class="bi bi-upc me-1"></i>Barcode labels</button>
         <button class="btn btn-primary btn-sm" @click="openNew"><i class="bi bi-plus-lg me-1"></i>Bagong Produkto</button>
       </div>
     </div>
@@ -346,6 +367,7 @@ onMounted(async () => {
               <td><span class="badge" :class="p.active ? 'text-bg-success' : 'text-bg-secondary'">{{ p.active ? "Active" : "Archived" }}</span></td>
               <td class="text-end text-nowrap">
                 <button v-if="f.productVariants" class="btn btn-sm btn-outline-secondary me-1" title="Variants (size, kulay…)" :aria-label="`Variants ng ${p.name}`" @click="openVariants(p)"><i class="bi bi-diagram-3"></i></button>
+                <button v-if="f.barcodeScanning" class="btn btn-sm btn-outline-secondary me-1" title="I-print ang barcode label" :aria-label="`I-print ang barcode label ng ${p.name}`" @click="labels = [p]"><i class="bi bi-upc"></i></button>
                 <button class="btn btn-sm btn-outline-primary" title="I-edit" @click="openEdit(p)"><i class="bi bi-pencil"></i></button>
               </td>
             </tr>
@@ -440,7 +462,7 @@ onMounted(async () => {
           <thead class="small"><tr>
             <th style="min-width: 90px;">Unit</th><th style="min-width: 140px;">Label</th><th style="width: 90px;">Laman ({{ form.baseCode }})</th><th style="width: 110px;">Presyo (₱)</th>
             <template v-if="f.wholesalePricing"><th style="width: 100px;">Wholesale (₱)</th><th style="width: 80px;">Min qty</th></template>
-            <th v-if="f.barcodeScanning" style="min-width: 130px;">Barcode</th><th class="text-center">Benta</th><th></th>
+            <th v-if="f.barcodeScanning" style="min-width: 190px;">Barcode</th><th class="text-center">Benta</th><th></th>
           </tr></thead>
           <tbody>
             <tr class="table-light">
@@ -450,7 +472,13 @@ onMounted(async () => {
                 <td><input v-model="form.base.wholesalePrice" class="form-control form-control-sm" inputmode="decimal" aria-label="Wholesale" /></td>
                 <td><input v-model="form.base.wholesaleMinQty" class="form-control form-control-sm" inputmode="decimal" aria-label="Min qty" /></td>
               </template>
-              <td v-if="f.barcodeScanning"><input v-model="form.base.barcode" class="form-control form-control-sm" aria-label="Barcode" /></td>
+              <td v-if="f.barcodeScanning">
+                <div class="input-group input-group-sm">
+                  <input v-model="form.base.barcode" class="form-control" aria-label="Barcode" @input="form.base.autoBarcode = false" />
+                  <button type="button" class="btn btn-outline-secondary" :disabled="genBusy" title="Gumawa ng bagong barcode" aria-label="Gumawa ng bagong barcode" @click="genBarcode(form.base)"><i class="bi bi-magic"></i></button>
+                </div>
+                <div v-if="form.base.autoBarcode && form.base.barcode" class="form-text">Kusang ginawa. Puwedeng palitan.</div>
+              </td>
               <td class="text-center"><input v-model="form.base.sell" class="form-check-input" type="checkbox" aria-label="Ibinebenta" /></td>
               <td></td>
             </tr>
@@ -466,7 +494,12 @@ onMounted(async () => {
                 <td><input v-model="u.wholesalePrice" class="form-control form-control-sm" inputmode="decimal" aria-label="Wholesale" /></td>
                 <td><input v-model="u.wholesaleMinQty" class="form-control form-control-sm" inputmode="decimal" aria-label="Min qty" /></td>
               </template>
-              <td v-if="f.barcodeScanning"><input v-model="u.barcode" class="form-control form-control-sm" aria-label="Barcode" /></td>
+              <td v-if="f.barcodeScanning">
+                <div class="input-group input-group-sm">
+                  <input v-model="u.barcode" class="form-control" aria-label="Barcode" />
+                  <button type="button" class="btn btn-outline-secondary" :disabled="genBusy" title="Gumawa ng bagong barcode" aria-label="Gumawa ng bagong barcode" @click="genBarcode(u)"><i class="bi bi-magic"></i></button>
+                </div>
+              </td>
               <td class="text-center"><input v-model="u.sell" class="form-check-input" type="checkbox" aria-label="Ibinebenta" /></td>
               <td><button class="btn btn-sm btn-link text-danger p-0" title="Tanggalin" @click="form.extra.splice(i, 1)"><i class="bi bi-x-lg"></i></button></td>
             </tr>
@@ -554,6 +587,8 @@ onMounted(async () => {
         </li>
       </ul>
     </AppModal>
+
+    <BarcodeLabelsModal v-if="labels" :products="labels" @close="labels = null" />
 
     <!-- Import CSV -->
     <AppModal v-if="importModal" title="Import ng Products (CSV)" icon="bi-upload" size="modal-lg" @close="importModal = false">
