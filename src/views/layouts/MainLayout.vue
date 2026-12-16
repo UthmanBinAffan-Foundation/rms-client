@@ -19,6 +19,10 @@ const router = useRouter();
 const auth = useAuthStore();
 const setup = useSetupStore();
 const guideOpen = ref(false);
+// Puwedeng buksan ng ibang page ang gabay sa isang paksa: window.dispatchEvent(new CustomEvent("open-guide", { detail: "import-excel" }))
+const guideTopic = ref("");
+const onOpenGuide = (e) => { guideTopic.value = typeof e.detail === "string" ? e.detail : ""; guideOpen.value = true; };
+window.addEventListener("open-guide", onOpenGuide);
 // Setup Wizard: aktibo hanggang matapos/itago (multi-business — ADMIN lang)
 const setupOn = computed(() => auth.can("settings.manage") && !!auth.settings.setupActive && !auth.impersonating);
 const showPill = computed(() => setupOn.value && route.name !== "setup");
@@ -59,7 +63,7 @@ onMounted(async () => {
     router.push("/setup");
   }
 });
-onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
+onBeforeUnmount(() => { window.removeEventListener("keydown", onKey); window.removeEventListener("open-guide", onOpenGuide); });
 // Pagbalik mula sa ibang page habang nagse-setup → i-update ang progress
 watch(() => route.path, () => { if (setupOn.value) setup.load().catch(() => {}); });
 </script>
@@ -127,7 +131,7 @@ watch(() => route.path, () => { if (setupOn.value) setup.load().catch(() => {});
       </div>
     </aside>
 
-    <main class="flex-grow-1 min-w-0">
+    <main class="flex-grow-1 min-w-0" :class="{ 'pill-space': showPill }">
       <div class="bg-white border-bottom px-4 py-2 align-items-center justify-content-between shadow-sm d-none d-lg-flex">
         <h6 class="mb-0 fw-bold text-primary text-truncate">
           <img src="/icons/logo-96.png" alt="" class="app-logo me-2" width="24" height="24" />{{ auth.businessName || "RDT Retail" }}
@@ -147,7 +151,7 @@ watch(() => route.path, () => { if (setupOn.value) setup.load().catch(() => {});
       </div>
     </main>
     <ChangePasswordModal v-if="pwOpen" @close="pwOpen = false" />
-    <GuidePanel :open="guideOpen" @close="guideOpen = false" />
+    <GuidePanel :open="guideOpen" :topic="guideTopic" @close="guideOpen = false; guideTopic = ''" />
     <InstallGuide v-if="installGuideOpen" @close="installGuideOpen = false" />
 
     <!-- Setup progress (habang hindi pa tapos ang setup) -->
@@ -168,6 +172,8 @@ watch(() => route.path, () => { if (setupOn.value) setup.load().catch(() => {});
 <style scoped>
 .min-w-0 { min-width: 0; }
 .setup-pill { position: fixed; right: 16px; bottom: 16px; z-index: 1030; background: var(--bs-success); color: #fff; border-radius: 999px; padding: 8px 14px; font-size: 0.85rem; display: inline-flex; align-items: center; }
+/* Puwang sa ibaba para hindi matakpan ng Setup button ang huling laman (pagination, Burahin ang cart) */
+.pill-space { padding-bottom: 64px; }
 .setup-pill:hover { filter: brightness(1.05); color: #fff; }
 .imp-banner { position: fixed; bottom: 0; left: 0; right: 0; z-index: 1080; background: #ffc107; color: #212529; font-size: 0.8rem; text-align: center; padding: 6px 12px; }
 .sidebar { position: fixed; top: 0; left: 0; height: 100%; width: 260px; z-index: 1050; transform: translateX(-100%); transition: transform 0.3s ease; }

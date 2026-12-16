@@ -945,9 +945,10 @@ onUnmounted(() => clearInterval(onlineTimer));
             </label>
           </div></div>
         <div class="col-12"><small class="text-muted">Plan limits (0 = walang limit)</small></div>
-        <div class="col-4"><label class="form-label mb-0" for="dlimB">Branches</label><input id="dlimB" v-model.number="dEdit.limits.branches" type="number" min="0" class="form-control form-control-sm" /></div>
-        <div class="col-4"><label class="form-label mb-0" for="dlimU">Active users</label><input id="dlimU" v-model.number="dEdit.limits.users" type="number" min="0" class="form-control form-control-sm" /></div>
-        <div class="col-4"><label class="form-label mb-0" for="dlimP">Products</label><input id="dlimP" v-model.number="dEdit.limits.products" type="number" min="0" class="form-control form-control-sm" /></div>
+        <div class="col-6 col-md-3"><label class="form-label mb-0" for="dlimB">Branches</label><input id="dlimB" v-model.number="dEdit.limits.branches" type="number" min="0" class="form-control form-control-sm" /></div>
+        <div class="col-6 col-md-3"><label class="form-label mb-0" for="dlimU">Active users</label><input id="dlimU" v-model.number="dEdit.limits.users" type="number" min="0" class="form-control form-control-sm" /></div>
+        <div class="col-6 col-md-3"><label class="form-label mb-0" for="dlimP">Products</label><input id="dlimP" v-model.number="dEdit.limits.products" type="number" min="0" class="form-control form-control-sm" /></div>
+        <div class="col-6 col-md-3"><label class="form-label mb-0" for="dlimI">Litrato</label><input id="dlimI" v-model.number="dEdit.limits.images" type="number" min="0" placeholder="300" class="form-control form-control-sm" /></div>
       </div>
 
       <hr>

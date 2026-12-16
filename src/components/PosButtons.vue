@@ -4,6 +4,7 @@ import api from "../services/api.js";
 import { useAuthStore } from "../stores/auth.js";
 import { offline, listLocal, catalogReady, lookupLocal } from "../offline/index.js";
 import { iconFor, NO_ICON } from "../utils/productIcons.js";
+import { imageUrl, showImage, markBroken } from "../utils/productImage.js";
 import { pesoC } from "../utils/qty.js";
 
 // ============================================================================
@@ -104,7 +105,8 @@ const initials = (name) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w)
 const hue = (name) => [...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
 const currentName = computed(() => tabs.value.find((t) => t._id === current.value)?.name || "");
 const iconOf = (p) => iconFor(p, current.value === "none" ? "" : currentName.value);
-const noIcon = (p) => p.icon === NO_ICON; // sinadyang walang icon → pangalan at presyo lang
+// sinadyang walang icon (at walang litrato) → pangalan at presyo lang
+const noIcon = (p) => p.icon === NO_ICON && !showImage(p);
 </script>
 
 <template>
@@ -124,7 +126,8 @@ const noIcon = (p) => p.icon === NO_ICON; // sinadyang walang icon → pangalan 
       <div v-else class="prod-grid">
         <button v-for="p in products" :key="p._id" type="button" class="prod-btn" :class="{ 'no-icon': noIcon(p) }" :title="p.name" @click="emit('select', p)">
           <span v-if="!noIcon(p)" class="prod-img" :style="{ background: `hsl(${hue(p.name)} 55% ${iconOf(p) ? 93 : 88}%)`, color: `hsl(${hue(p.name)} 45% 30%)` }">
-            <span v-if="iconOf(p)" class="prod-emoji" aria-hidden="true">{{ iconOf(p) }}</span>
+            <img v-if="showImage(p)" :src="imageUrl(p.imageId)" alt="" class="prod-photo" loading="lazy" @error="markBroken(p)" />
+            <span v-else-if="iconOf(p)" class="prod-emoji" aria-hidden="true">{{ iconOf(p) }}</span>
             <span v-else class="prod-initials" aria-hidden="true">{{ initials(p.name) }}</span>
           </span>
           <span class="prod-name">{{ p.name }}<template v-if="p.variantLabel"> {{ p.variantLabel }}</template></span>
@@ -153,6 +156,7 @@ const noIcon = (p) => p.icon === NO_ICON; // sinadyang walang icon → pangalan 
 .prod-btn.no-icon .prod-name { font-size: 0.9rem; min-height: 0; -webkit-line-clamp: 3; line-clamp: 3; }
 .prod-img { display: flex; align-items: center; justify-content: center; aspect-ratio: 1 / 1; border-radius: 8px; overflow: hidden; background: #f1f3f5; }
 .prod-emoji { font-size: 2.6rem; line-height: 1; }
+.prod-photo { width: 100%; height: 100%; object-fit: cover; background: #fff; }
 .prod-initials { font-weight: 700; font-size: 1.4rem; letter-spacing: 1px; }
 .prod-name { font-size: 0.8rem; font-weight: 600; line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.3em; }
 .prod-price { font-size: 0.75rem; color: #198754; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -8,7 +8,8 @@ import { businessTypeLabel } from "../utils/labels.js";
 
 // In-app guide: gabay para sa page na bukas, tips ayon sa uri ng negosyo, FAQ,
 // at (ADMIN) ang pagbukas ulit ng Setup Wizard.
-const props = defineProps({ open: { type: Boolean, default: false } });
+// topic: gabay na bubuksan agad (hal. "import-excel" mula sa Import window); blangko = ang page na bukas
+const props = defineProps({ open: { type: Boolean, default: false }, topic: { type: String, default: "" } });
 const emit = defineEmits(["close"]);
 const route = useRoute();
 const router = useRouter();
@@ -17,7 +18,7 @@ const setup = useSetupStore();
 
 const pageKey = computed(() => (GUIDE[route.name] ? route.name : route.meta.menu) || "dashboard");
 const browse = ref("");
-watch(() => [props.open, route.fullPath], () => { browse.value = ""; });
+watch(() => [props.open, route.fullPath, props.topic], () => { browse.value = GUIDE[props.topic] ? props.topic : ""; });
 const key = computed(() => browse.value || pageKey.value);
 const g = computed(() => GUIDE[key.value] || GUIDE.dashboard);
 const types = computed(() => auth.tenant?.enabledBusinessTypes || []);
@@ -78,6 +79,16 @@ async function openWizard() {
         <ol class="small ps-3">
           <li v-for="s in g.steps" :key="s" class="mb-1">{{ s }}</li>
         </ol>
+
+        <template v-if="g.columns">
+          <div class="small fw-semibold mb-1"><i class="bi bi-table me-1"></i>Mga column</div>
+          <table class="table table-sm small mb-3">
+            <thead><tr><th>Column</th><th>Ibig sabihin</th><th>Halimbawa</th></tr></thead>
+            <tbody>
+              <tr v-for="[c, d, ex] in g.columns" :key="c"><td><code>{{ c }}</code></td><td>{{ d }}</td><td class="text-nowrap">{{ ex }}</td></tr>
+            </tbody>
+          </table>
+        </template>
 
         <template v-if="typeTips.length">
           <div class="small fw-semibold mb-1"><i class="bi bi-shop me-1"></i>Para sa negosyo mo</div>

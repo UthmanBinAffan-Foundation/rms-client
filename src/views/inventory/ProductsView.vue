@@ -7,6 +7,8 @@ import BarcodeLabelsModal from "../../components/BarcodeLabelsModal.vue";
 import { pesoC, inputC, inputM, fmtM, UNIT_PRESETS, BIG_UNIT_PRESETS } from "../../utils/qty.js";
 import { businessTypeLabel } from "../../utils/labels.js";
 import { ICON_GROUPS, iconFor, NO_ICON } from "../../utils/productIcons.js";
+import { imageUrl, shrinkImage, cameraScanSupported, showImage, markBroken } from "../../utils/productImage.js";
+import CameraScanModal from "../../components/CameraScanModal.vue";
 
 // ============================================================================
 // Products & Pricing (ADMIN). Ang presyo ay kada unit (kg, sako, piraso, case).
@@ -65,12 +67,16 @@ function openNew() {
   const rice = auth.tenant?.enabledBusinessTypes?.includes("BIGASAN") && filters.category && catName(filters.category).toLowerCase().includes("bigas");
   Object.assign(form, {
     name: "", sku: "", category: filters.category || "", brand: "", riceVariety: "", aliases: "", barcodes: "", bizTag: "",
-    icon: "",
+    icon: "", imageId: null, photoPending: "", photoRemove: false, openQty: "", openCost: "", openUnit: "",
     baseCode: rice ? "kg" : "pc", baseLabel: rice ? "Kilo" : "Piraso", allowFraction: !!rice, reorderPoint: "", trackExpiry: false,
     base: blankUnit(), extra: [], active: true,
   });
   formErr.value = "";
+  photoErr.value = "";
+  photoInfo.value = "";
+  moreOpen.value = false;
   modal.value = { id: null };
+  loadImgUsage();
   // Kusang barcode para sa bagong produkto (puwedeng palitan kung may sariling barcode)
   if (f.value.barcodeScanning) genBarcode(form.base, { auto: true });
 }
@@ -99,14 +105,18 @@ function openEdit(p) {
   });
   Object.assign(form, {
     name: p.name, sku: p.sku || "", category: p.category || "", brand: p.brand || "", riceVariety: p.riceVariety || "", bizTag: p.businessTags?.[0] || "",
-    icon: p.icon || "",
+    icon: p.icon || "", imageId: p.imageId || null, photoPending: "", photoRemove: false, openQty: "", openCost: "", openUnit: "",
     aliases: (p.aliases || []).join(", "), barcodes: (p.barcodes || []).join(", "),
     baseCode: p.baseUnit.code, baseLabel: p.baseUnit.label, allowFraction: p.allowFraction,
     reorderPoint: p.reorderPointM ? inputM(p.reorderPointM) : "", trackExpiry: !!p.trackExpiry,
     base: toForm(base), extra: p.units.filter((u) => u.code !== p.baseUnit.code).map(toForm), active: p.active,
   });
   formErr.value = "";
+  photoErr.value = "";
+  photoInfo.value = "";
+  moreOpen.value = true;
   modal.value = { id: p._id, product: p };
+  loadImgUsage();
 }
 
 function pickBasePreset(e) {
@@ -127,9 +137,75 @@ const perBase = (u) => {
   return price > 0 && factor > 0 ? pesoC(Math.round((price / factor) * 100)) : "";
 };
 
+// ===== Mabilis na form: litrato, camera scan, puhunan at stock =====
+const moreOpen = ref(false); // "Iba pang detalye" (bukas kapag nag-e-edit)
+const canStock = computed(() => auth.can("inventory.adjust"));
+const canCost = computed(() => auth.can("products.cost.read"));
+const canScan = cameraScanSupported();
+const scanFor = ref(null); // unit na lalagyan ng na-scan na barcode
+function onScanned(code) {
+  if (scanFor.value) { scanFor.value.barcode = code; scanFor.value.autoBarcode = false; }
+  scanFor.value = null;
+}
+const photoErr = ref("");
+// Ilan na ang litrato ng negosyo at ang limit (para masabi agad bago pa i-save)
+const imgUsage = ref(null);
+const loadImgUsage = () => api.get("/product-images/usage").then(({ data }) => { imgUsage.value = data; }).catch(() => { imgUsage.value = null; });
+const imgFull = computed(() => !!imgUsage.value?.limit && imgUsage.value.count >= imgUsage.value.limit && !form.imageId);
+const imgNearFull = computed(() => !!imgUsage.value?.limit && imgUsage.value.count >= imgUsage.value.limit * 0.9);
+// Unit ng stock ngayon: base o isa sa mas malaking unit (hal. 3 sako, 2 case)
+const stockUnits = computed(() => [
+  { code: form.baseCode, label: form.baseLabel || form.baseCode, factor: 1 },
+  ...(form.extra || []).filter((u) => u.code && Number(u.factor) > 0).map((u) => ({ code: u.code, label: u.label || u.code, factor: Number(u.factor) })),
+]);
+const stockUnit = computed(() => stockUnits.value.find((u) => u.code === form.openUnit) || stockUnits.value[0]);
+watch(stockUnits, (list) => { if (form.openUnit && !list.some((u) => u.code === form.openUnit)) form.openUnit = ""; });
+const photoBusy = ref(false);
+const photoInfo = ref("");
+const photoSrc = computed(() => form.photoPending || (!form.photoRemove && showImage(form) ? imageUrl(form.imageId) : ""));
+async function onPhoto(e) {
+  const file = e.target.files?.[0];
+  e.target.value = "";
+  if (!file) return;
+  photoErr.value = "";
+  if (imgFull.value) {
+    photoErr.value = `Umabot na sa limit na ${imgUsage.value.limit} litrato. Magbura ng litrato ng ibang produkto, o makipag-ugnayan sa RDT para dagdagan.`;
+    return;
+  }
+  photoBusy.value = true;
+  try {
+    const r = await shrinkImage(file);
+    form.photoPending = r.dataUrl;
+    form.photoRemove = false;
+    photoInfo.value = `Pinaliit: ${Math.max(1, Math.round(file.size / 1024))} KB → ${Math.max(1, Math.round(r.bytes / 1024))} KB`;
+  } catch (err) {
+    photoErr.value = err.message;
+  } finally {
+    photoBusy.value = false;
+  }
+}
+function removePhoto() {
+  form.photoPending = "";
+  form.photoRemove = !!form.imageId;
+  photoInfo.value = "";
+}
+const numOk = (v) => v === "" || v == null || (Number.isFinite(Number(v)) && Number(v) >= 0);
+
 async function save() {
-  busy.value = true;
   formErr.value = "";
+  const withStock = !modal.value.id && canStock.value && String(form.openQty).trim() !== "";
+  if (!numOk(form.openQty) || !numOk(form.openCost)) { formErr.value = "Numero lang ang puhunan at stock (walang ₱ o comma)."; return; }
+  if (!modal.value.id && String(form.openCost).trim() !== "" && !withStock) { formErr.value = "Ilagay din ang stock ngayon para ma-save ang puhunan (o burahin ang puhunan)."; return; }
+  if (withStock) {
+    const baseQty = Number(form.openQty) * stockUnit.value.factor;
+    if (!(Number(form.openQty) > 0)) { formErr.value = "Dapat higit sa 0 ang stock ngayon (o iwanang blangko)."; return; }
+    if (!form.allowFraction && Math.abs(baseQty - Math.round(baseQty)) > 1e-9) {
+      formErr.value = `Buo lang ang stock ng produktong ito (hal. 2, hindi 2.5) dahil hindi naka-ON ang "Pwedeng fraction".`;
+      return;
+    }
+  }
+  busy.value = true;
+  let savedId = null;
   try {
     const unit = (u, isBase) => ({
       code: isBase ? form.baseCode : u.code, label: isBase ? form.baseLabel : u.label, factor: isBase ? "1" : u.factor,
@@ -145,15 +221,37 @@ async function save() {
       ...(f.value.expiryTracking ? { trackExpiry: form.trackExpiry } : {}),
       units: [unit(form.base, true), ...form.extra.map((u) => unit(u, false))],
     };
-    if (modal.value.id) await api.patch(`/products/${modal.value.id}`, body);
-    else await api.post("/products", body);
-    modal.value = null;
-    await load();
+    if (modal.value.id) {
+      await api.patch(`/products/${modal.value.id}`, body);
+      savedId = modal.value.id;
+    } else {
+      savedId = (await api.post("/products", body)).data._id;
+    }
   } catch (e) {
     formErr.value = errMsg(e);
-  } finally {
     busy.value = false;
+    return;
   }
+  // Nagawa na ang produkto: ang litrato at stock ay hiwalay na hakbang. Kapag pumalya,
+  // sinasabi kung alin, at hindi na bubuksan ulit ang form (para walang dobleng produkto).
+  const problems = [];
+  try {
+    if (form.photoPending) await api.put(`/products/${savedId}/image`, { dataUrl: form.photoPending });
+    else if (form.photoRemove) await api.delete(`/products/${savedId}/image`);
+  } catch (e) {
+    problems.push(`litrato (${errMsg(e).replace(/\.$/, "")})`);
+  }
+  if (withStock) {
+    try {
+      await api.post("/inventory/opening", { product: savedId, qty: String(form.openQty).trim(), unit: stockUnit.value.code, unitCost: String(form.openCost).trim() || "0" });
+    } catch (e) {
+      problems.push(`stock (${errMsg(e).replace(/\.$/, "")}). Ilagay ito sa Inventory → Opening`);
+    }
+  }
+  busy.value = false;
+  modal.value = null;
+  await load();
+  if (problems.length) error.value = `Na-save ang "${form.name}", pero hindi ang ${problems.join(" at ")}.`.replace(/\.\.$/, ".");
 }
 
 async function toggleArchive(p) {
@@ -231,17 +329,39 @@ const parseCsv = (text) => {
 const importRows = computed(() => {
   const lines = parseCsv(importText.value);
   if (!lines.length) return [];
-  const header = lines[0].map((h) => h.trim());
+  const header = lines[0].map((h) => h.replace(/^\ufeff/, "").trim());
   const hasHeader = header.includes("name");
   const cols = hasHeader ? header : IMPORT_COLS;
   return (hasHeader ? lines.slice(1) : lines).map((r) => Object.fromEntries(cols.map((c, i) => [c, (r[i] || "").trim()])));
 });
+// Template para sa Excel (may BOM para tama ang ñ at ₱ sa Excel)
+function downloadTemplate() {
+  const csv = `${IMPORT_COLS.join(",")}\r\nMartilyo,HW-001,,Hardware,pc,150,box,12,1700,5\r\nPako 1 inch,HW-002,,Hardware,pc,2,kahon,100,180,200\r\n`;
+  const url = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }));
+  const a = Object.assign(document.createElement("a"), { href: url, download: "products-template.csv" });
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function openImportGuide() {
+  importModal.value = false;
+  window.dispatchEvent(new CustomEvent("open-guide", { detail: "import-excel" }));
+}
 function onFile(e) {
   const file = e.target.files?.[0];
   if (!file) return;
-  const reader = new FileReader();
-  reader.onload = () => { importText.value = String(reader.result || ""); };
-  reader.readAsText(file);
+  // UTF-8 muna; kung may sirang letra (hal. "CSV (Comma delimited)" ng Excel na hindi UTF-8), basahin bilang Windows-1252
+  const read = (enc) => new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => resolve("");
+    reader.readAsText(file, enc);
+  });
+  read("utf-8").then(async (txt) => {
+    importText.value = txt.includes("\ufffd") ? await read("windows-1252") : txt;
+  });
+  e.target.value = "";
 }
 async function runImport() {
   importErr.value = "";
@@ -349,11 +469,16 @@ onMounted(async () => {
             <tr v-else-if="!rows.length"><td colspan="6" class="text-center text-muted py-4">Walang produkto. Pindutin ang "Bagong Produkto" o mag-import ng CSV.</td></tr>
             <tr v-for="p in rows" v-else :key="p._id" :class="{ 'opacity-50': !p.active }">
               <td>
-                <div class="fw-semibold">{{ p.name }}<span v-if="p.variantGroup" class="badge text-bg-info-subtle text-info-emphasis border ms-1 fw-normal" title="Bahagi ng variant group"><i class="bi bi-diagram-3"></i></span></div>
+                <div class="d-flex align-items-center gap-2">
+                <img v-if="showImage(p)" :src="imageUrl(p.imageId)" alt="" class="row-thumb rounded border flex-shrink-0" loading="lazy" @error="markBroken(p)" />
+                <div>
+                <div class="fw-semibold name-clamp" :title="p.name">{{ p.name }}<span v-if="p.variantGroup" class="badge text-bg-info-subtle text-info-emphasis border ms-1 fw-normal" title="Bahagi ng variant group"><i class="bi bi-diagram-3"></i></span></div>
                 <div class="small text-muted">
                   <span v-if="p.sku">{{ p.sku }}</span>
                   <span v-if="p.riceVariety" class="ms-1 badge text-bg-light border">{{ p.riceVariety }}</span>
                   <span v-if="p.scanCodes?.length" class="ms-1"><i class="bi bi-upc"></i> {{ p.scanCodes.length }}</span>
+                </div>
+                </div>
                 </div>
               </td>
               <td class="small">{{ catName(p.category) }}</td>
@@ -387,20 +512,34 @@ onMounted(async () => {
       <div class="row g-2">
         <div class="col-12 d-flex align-items-start gap-3">
           <div class="prod-thumb border rounded-3 bg-light d-flex align-items-center justify-content-center overflow-hidden">
-            <span v-if="shownIcon" class="prod-emoji" aria-hidden="true">{{ shownIcon }}</span>
+            <img v-if="photoSrc" :src="photoSrc" alt="Litrato ng produkto" class="w-100 h-100 object-fit-cover" @error="markBroken(form)" />
+            <span v-else-if="shownIcon" class="prod-emoji" aria-hidden="true">{{ shownIcon }}</span>
             <i v-else class="bi bi-image text-muted fs-3"></i>
           </div>
           <div class="small flex-grow-1">
-            <div class="fw-semibold">Icon sa POS <span class="fw-normal text-muted">(optional)</span></div>
-            <div class="text-muted">{{ form.icon === NO_ICON ? "Walang icon: pangalan at presyo lang ang nasa button." : form.icon ? "Pinili mo." : shownIcon ? "Kusang napili ayon sa pangalan/category." : "Walang tugma: initials ang lalabas." }}</div>
-            <div class="d-flex flex-wrap gap-1 mt-1">
-              <button type="button" class="btn btn-sm btn-outline-primary" :aria-expanded="showIcons" @click="showIcons = !showIcons"><i class="bi bi-emoji-smile me-1"></i>Pumili ng icon</button>
-              <button type="button" class="btn btn-sm" :class="form.icon === NO_ICON ? 'btn-secondary' : 'btn-outline-secondary'" :aria-pressed="form.icon === NO_ICON" @click="pickIcon(NO_ICON)"><i class="bi bi-slash-circle me-1"></i>Walang icon</button>
-              <button v-if="form.icon" type="button" class="btn btn-sm btn-link" @click="form.icon = ''">Auto</button>
+            <div class="fw-semibold">Litrato o icon <span class="fw-normal text-muted">(optional)</span></div>
+            <div class="text-muted">
+              <template v-if="photoBusy">Pinapaliit ang litrato…</template>
+              <template v-else-if="photoSrc">{{ photoInfo || "May litrato. Ito ang lalabas sa POS." }}</template>
+              <template v-else>{{ form.icon === NO_ICON ? "Walang icon: pangalan at presyo lang ang nasa button." : form.icon ? "Icon na pinili mo." : shownIcon ? "Icon na kusang napili ayon sa pangalan." : "Walang tugmang icon: initials ang lalabas." }}</template>
             </div>
+            <div class="d-flex flex-wrap gap-1 mt-1">
+              <label class="btn btn-sm btn-outline-primary mb-0" :class="{ disabled: photoBusy }"><i class="bi bi-camera me-1"></i>Kunan
+                <input type="file" accept="image/*" capture="environment" class="d-none" @change="onPhoto" /></label>
+              <label class="btn btn-sm btn-outline-primary mb-0" :class="{ disabled: photoBusy }"><i class="bi bi-image me-1"></i>Pumili ng litrato
+                <input type="file" accept="image/*" class="d-none" @change="onPhoto" /></label>
+              <button v-if="photoSrc" type="button" class="btn btn-sm btn-outline-danger" @click="removePhoto"><i class="bi bi-trash me-1"></i>Alisin</button>
+              <template v-else>
+                <button type="button" class="btn btn-sm btn-outline-secondary" :aria-expanded="showIcons" @click="showIcons = !showIcons"><i class="bi bi-emoji-smile me-1"></i>Icon</button>
+                <button type="button" class="btn btn-sm" :class="form.icon === NO_ICON ? 'btn-secondary' : 'btn-outline-secondary'" :aria-pressed="form.icon === NO_ICON" @click="pickIcon(NO_ICON)"><i class="bi bi-slash-circle me-1"></i>Walang icon</button>
+                <button v-if="form.icon" type="button" class="btn btn-sm btn-link" @click="form.icon = ''">Auto</button>
+              </template>
+            </div>
+            <div v-if="photoErr" class="text-danger mt-1">{{ photoErr }}</div>
+            <div v-else-if="imgNearFull" class="text-warning-emphasis mt-1"><i class="bi bi-exclamation-triangle me-1"></i>Litrato: {{ imgUsage.count }} sa {{ imgUsage.limit }} na ang nagamit.</div>
           </div>
         </div>
-        <div v-if="showIcons" class="col-12">
+        <div v-if="showIcons && !photoSrc" class="col-12">
           <div class="icon-picker border rounded-3 p-2">
             <div v-for="g in ICON_GROUPS" :key="g.group" class="mb-1">
               <div class="small text-muted fw-semibold">{{ g.group }}</div>
@@ -411,15 +550,52 @@ onMounted(async () => {
             </div>
           </div>
         </div>
-        <div class="col-md-8"><label class="form-label small fw-semibold" for="pName">Pangalan *</label><input id="pName" v-model="form.name" class="form-control form-control-sm" maxlength="120" /></div>
-        <div class="col-md-4"><label class="form-label small fw-semibold" for="pSku">SKU</label><input id="pSku" v-model="form.sku" class="form-control form-control-sm text-uppercase" maxlength="40" /></div>
+
+        <div class="col-md-8"><label class="form-label small fw-semibold" for="pName">Pangalan *</label><input id="pName" v-model="form.name" class="form-control" maxlength="120" placeholder="hal. Martilyo 16oz" /></div>
         <div class="col-md-4">
           <label class="form-label small fw-semibold" for="pCat">Category</label>
-          <select id="pCat" v-model="form.category" class="form-select form-select-sm">
+          <select id="pCat" v-model="form.category" class="form-select">
             <option value="">(Wala)</option>
             <option v-for="c in categories.filter((x) => x.active || x._id === form.category)" :key="c._id" :value="c._id">{{ c.name }}</option>
           </select>
         </div>
+        <div v-if="f.barcodeScanning" class="col-md-8">
+          <label class="form-label small fw-semibold" for="pBarcode">Barcode</label>
+          <div class="input-group">
+            <input id="pBarcode" v-model="form.base.barcode" class="form-control" inputmode="numeric" placeholder="I-scan o i-type" @input="form.base.autoBarcode = false" />
+            <button v-if="canScan" type="button" class="btn btn-outline-primary" title="I-scan gamit ang camera" aria-label="I-scan gamit ang camera" @click="scanFor = form.base"><i class="bi bi-upc-scan"></i></button>
+            <button type="button" class="btn btn-outline-secondary" :disabled="genBusy" title="Gumawa ng bagong barcode" aria-label="Gumawa ng bagong barcode" @click="genBarcode(form.base)"><i class="bi bi-magic"></i></button>
+          </div>
+          <div class="form-text">{{ form.base.autoBarcode && form.base.barcode ? "Kusang ginawa dahil walang barcode. Kung may sariling barcode ang produkto, i-scan o i-type ito." : "Kung walang barcode ang produkto, pindutin ang ✨ para gumawa." }}</div>
+        </div>
+        <div class="col-6 col-md-4">
+          <label class="form-label small fw-semibold" for="pPrice">Presyo * <span class="fw-normal text-muted">kada {{ form.baseLabel || form.baseCode }}</span></label>
+          <div class="input-group"><span class="input-group-text">₱</span><input id="pPrice" v-model="form.base.price" class="form-control" inputmode="decimal" placeholder="0.00" /></div>
+        </div>
+        <template v-if="!modal.id && canStock">
+          <div v-if="canCost" class="col-6 col-md-4">
+            <label class="form-label small fw-semibold" for="pCost">Puhunan <span class="fw-normal text-muted">kada {{ stockUnit.label }}</span></label>
+            <div class="input-group"><span class="input-group-text">₱</span><input id="pCost" v-model="form.openCost" class="form-control" inputmode="decimal" placeholder="0.00" /></div>
+          </div>
+          <div class="col-6 col-md-4">
+            <label class="form-label small fw-semibold" for="pQty">Stock ngayon</label>
+            <div class="input-group">
+              <input id="pQty" v-model="form.openQty" class="form-control" inputmode="decimal" placeholder="hal. 24" />
+              <select v-if="stockUnits.length > 1" v-model="form.openUnit" class="form-select flex-grow-0 w-auto" aria-label="Unit ng stock">
+                <option v-for="(u, i) in stockUnits" :key="u.code" :value="i ? u.code : ''">{{ u.code }}</option>
+              </select>
+              <span v-else class="input-group-text">{{ form.baseCode }}</span>
+            </div>
+            <div v-if="stockUnit.factor > 1 && Number(form.openQty) > 0" class="form-text">= {{ fmtM(Math.round(Number(form.openQty) * stockUnit.factor * 1000)) }} {{ form.baseCode }}</div>
+          </div>
+          <div class="col-12 form-text mt-0">Puhunan at stock: optional. Kung blangko, puwedeng ilagay mamaya sa Inventory → Opening.</div>
+        </template>
+      </div>
+
+      <details class="more-details mt-3" :open="moreOpen" @toggle="moreOpen = $event.target.open">
+        <summary class="small fw-semibold text-primary">Iba pang detalye <span class="fw-normal text-muted">(SKU, brand, unit gaya ng kg, case o box, wholesale, reorder)</span></summary>
+      <div class="row g-2 mt-1">
+        <div class="col-md-4"><label class="form-label small fw-semibold" for="pSku">SKU</label><input id="pSku" v-model="form.sku" class="form-control form-control-sm text-uppercase" maxlength="40" /></div>
         <div v-if="multiBiz" class="col-md-4">
           <label class="form-label small fw-semibold" for="pBiz">Uri ng negosyo</label>
           <select id="pBiz" v-model="form.bizTag" class="form-select form-select-sm">
@@ -467,18 +643,12 @@ onMounted(async () => {
           <tbody>
             <tr class="table-light">
               <td class="fw-semibold">{{ form.baseCode }}</td><td>{{ form.baseLabel }}</td><td>1</td>
-              <td><input v-model="form.base.price" class="form-control form-control-sm" inputmode="decimal" aria-label="Presyo ng base unit" /></td>
+              <td class="small">₱{{ form.base.price || "0" }} <span class="text-muted">(nasa itaas)</span></td>
               <template v-if="f.wholesalePricing">
                 <td><input v-model="form.base.wholesalePrice" class="form-control form-control-sm" inputmode="decimal" aria-label="Wholesale" /></td>
                 <td><input v-model="form.base.wholesaleMinQty" class="form-control form-control-sm" inputmode="decimal" aria-label="Min qty" /></td>
               </template>
-              <td v-if="f.barcodeScanning">
-                <div class="input-group input-group-sm">
-                  <input v-model="form.base.barcode" class="form-control" aria-label="Barcode" @input="form.base.autoBarcode = false" />
-                  <button type="button" class="btn btn-outline-secondary" :disabled="genBusy" title="Gumawa ng bagong barcode" aria-label="Gumawa ng bagong barcode" @click="genBarcode(form.base)"><i class="bi bi-magic"></i></button>
-                </div>
-                <div v-if="form.base.autoBarcode && form.base.barcode" class="form-text">Kusang ginawa. Puwedeng palitan.</div>
-              </td>
+              <td v-if="f.barcodeScanning" class="small">{{ form.base.barcode || "—" }} <span class="text-muted">(nasa itaas)</span></td>
               <td class="text-center"><input v-model="form.base.sell" class="form-check-input" type="checkbox" aria-label="Ibinebenta" /></td>
               <td></td>
             </tr>
@@ -497,6 +667,7 @@ onMounted(async () => {
               <td v-if="f.barcodeScanning">
                 <div class="input-group input-group-sm">
                   <input v-model="u.barcode" class="form-control" aria-label="Barcode" />
+                  <button v-if="canScan" type="button" class="btn btn-outline-primary" title="I-scan gamit ang camera" aria-label="I-scan gamit ang camera" @click="scanFor = u"><i class="bi bi-upc-scan"></i></button>
                   <button type="button" class="btn btn-outline-secondary" :disabled="genBusy" title="Gumawa ng bagong barcode" aria-label="Gumawa ng bagong barcode" @click="genBarcode(u)"><i class="bi bi-magic"></i></button>
                 </div>
               </td>
@@ -523,6 +694,7 @@ onMounted(async () => {
           <input id="pBarcodes" v-model="form.barcodes" class="form-control form-control-sm" placeholder="hiwalayin ng comma" />
         </div>
       </div>
+      </details>
 
       <template #footer>
         <button v-if="modal.id" class="btn btn-sm me-auto" :class="modal.product.active ? 'btn-outline-danger' : 'btn-outline-success'" @click="toggleArchive(modal.product)">
@@ -532,6 +704,8 @@ onMounted(async () => {
         <button class="btn btn-primary btn-sm" :disabled="busy" @click="save"><span v-if="busy" class="spinner-border spinner-border-sm me-1"></span>I-save</button>
       </template>
     </AppModal>
+
+    <CameraScanModal v-if="scanFor" @detected="onScanned" @close="scanFor = null" />
 
     <!-- Categories -->
     <!-- Variants -->
@@ -597,6 +771,10 @@ onMounted(async () => {
         Mga column: <code>{{ IMPORT_COLS.join(", ") }}</code>. Ang presyo ay kada base unit; ang <code>bigUnit</code> (hal. sako, case) ay optional.
         Hanggang 500 na linya. Ang category na wala pa ay gagawin.
       </p>
+      <div class="d-flex flex-wrap gap-2 mb-2">
+        <button type="button" class="btn btn-sm btn-outline-success" @click="downloadTemplate"><i class="bi bi-file-earmark-spreadsheet me-1"></i>I-download ang template</button>
+        <button type="button" class="btn btn-sm btn-outline-primary" @click="openImportGuide"><i class="bi bi-question-circle me-1"></i>Paano gawin sa Excel?</button>
+      </div>
       <input type="file" accept=".csv,text/csv" class="form-control form-control-sm mb-2" aria-label="CSV file" @change="onFile" />
       <textarea v-model="importText" class="form-control form-control-sm font-monospace" rows="7" :placeholder="sampleCsv" aria-label="CSV text"></textarea>
       <div class="small mt-1">{{ importRows.length }} linya ang mai-import.</div>
@@ -616,6 +794,9 @@ onMounted(async () => {
 <style scoped>
 .prod-thumb { width: 72px; height: 72px; flex: 0 0 72px; }
 .prod-emoji { font-size: 2.4rem; line-height: 1; }
+.row-thumb { width: 36px; height: 36px; object-fit: cover; }
+.name-clamp { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-width: 150px; max-width: 320px; }
+.more-details > summary { cursor: pointer; }
 .icon-picker { max-height: 240px; overflow-y: auto; }
 .icon-opt { font-size: 1.4rem; line-height: 1; padding: 6px 8px; }
 .icon-opt.active { outline: 2px solid var(--bs-primary); background: #e7f1ff; }

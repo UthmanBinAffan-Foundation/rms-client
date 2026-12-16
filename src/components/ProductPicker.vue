@@ -3,6 +3,7 @@ import { ref, watch } from "vue";
 import api from "../services/api.js";
 import { offline, searchLocal, lookupLocal, listLocal, catalogReady } from "../offline/index.js";
 import { iconFor } from "../utils/productIcons.js";
+import { imageUrl, showImage, markBroken } from "../utils/productImage.js";
 
 // Search box ng produkto (pangalan, SKU o barcode). Enter sa eksaktong barcode → piliin agad.
 // scan=true → ang Enter ay susubok muna ng eksaktong barcode/SKU (hal. barcode scanner), saka ang search
@@ -125,7 +126,8 @@ async function onEnter() {
         v-for="(p, i) in results" :key="p._id" type="button" class="list-group-item list-group-item-action small py-1"
         :class="{ active: i === active }" @mousedown.prevent="pick(p)"
       >
-        <span v-if="iconFor(p)" class="me-1" aria-hidden="true">{{ iconFor(p) }}</span><span class="fw-semibold">{{ p.name }}</span>
+        <img v-if="showImage(p)" :src="imageUrl(p.imageId)" alt="" class="pick-photo rounded me-1" loading="lazy" @error="markBroken(p)" />
+        <span v-else-if="iconFor(p)" class="me-1" aria-hidden="true">{{ iconFor(p) }}</span><span class="fw-semibold">{{ p.name }}</span>
         <span class="ms-2 opacity-75">{{ p.units.map((u) => u.code).join(" / ") }}</span>
         <span v-if="p.sku" class="ms-2 opacity-75">{{ p.sku }}</span>
       </button>
@@ -133,3 +135,7 @@ async function onEnter() {
     </div>
   </div>
 </template>
+
+<style scoped>
+.pick-photo { width: 28px; height: 28px; object-fit: cover; vertical-align: middle; }
+</style>
