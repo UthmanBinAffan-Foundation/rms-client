@@ -70,21 +70,11 @@ export const GUIDE = {
     intro: "Listahan ng suki at ng kanilang utang.",
     steps: [
       "Bagong Customer: pangalan, phone, address. Ang Admin ang naglalagay ng credit limit (₱0 = bawal umutang).",
-      "Tab na Aging ng utang: gaano na katagal ang utang (0–30, 31–60, 61–90, 90+ na araw).",
-      "I-click ang customer: Tumanggap ng bayad, Adjustment, Statement.",
+      "Sa bawat customer: Profile (tingnan at i-edit ang contact, address, credit limit at remarks), Order history (mga benta niya), Utang history, at Delete.",
+      "Utang history: kailan umutang at kailan nagbayad, at kung Bayad na / Kulang pa / Hindi pa bayad ang bawat utang (ang bayad ay napupunta sa pinakalumang utang muna). Dito rin ang Tumanggap ng bayad, Adjustment (Admin), at I-print ang statement.",
     ],
-    tips: ["Lumang utang sa kuwaderno? Adjustment → Dagdag, may dahilan.", "Bawal i-archive ang customer na may utang pa."],
+    tips: ["Lumang utang sa kuwaderno? Ilagay sa \"Kasalukuyang utang\" at \"Kailan inutang\" pagkagawa ng customer. Para sa customer na nagawa na: Adjustment → Dagdag, may dahilan.", "Bawal i-delete ang customer na may utang pa. Ang na-delete ay maibabalik sa filter na \"Na-delete\".", "Tumanggap ng bayad: halaga (o 'Buong utang'), paraan, at reference. Papasok ang cash sa drawer ng shift mo. Hindi puwedeng lumampas sa utang."],
     byType: { BIGASAN: ["Karaniwang may utang ang mga carinderia at reseller. Lagyan sila ng credit limit para may hangganan."] },
-  },
-  customer: {
-    title: "Detalye ng Customer", roles: "all",
-    intro: "Utang, edad ng utang, mga bayad, at statement.",
-    steps: [
-      "Tumanggap ng bayad: halaga (o 'Buong utang'), paraan, at reference. Papasok ang cash sa drawer ng shift mo.",
-      "Adjustment (Admin): Dagdag o Bawas, may dahilan.",
-      "Statement: piliin ang petsa, Ipakita, tapos I-print.",
-    ],
-    tips: ["Hindi puwedeng lumampas ang bayad sa utang."],
   },
   products: {
     title: "Products & Pricing", roles: "admin",
@@ -226,7 +216,7 @@ export const FAQ = [
   { q: "Bakit ako na-logout?", a: "Sa 3:00 AM nagsisimula ang bagong araw, kaya nala-logout ang lahat. Napapa-logout din kapag napalitan ang password o matagal kang walang ginagawa." },
   { q: "Mali ang na-punch na benta?", a: "Kung bukas pa ang shift: Void (Admin PIN). Kung sarado na: Refund." },
   { q: "Kulang ang kaha pagsara?", a: "Ilagay ang totoong nabilang at ang dahilan. Makikita ito ng Admin sa Cashier shifts report." },
-  { q: "Paano ilalagay ang lumang utang?", a: "Gumawa ng customer → Adjustment → Dagdag → 'Lumang utang sa kuwaderno'." },
+  { q: "Paano ilalagay ang lumang utang?", a: "Sa Bagong Customer: ilagay ang 'Kasalukuyang utang' at 'Kailan inutang'. Kung nagawa na ang customer: Adjustment → Dagdag → 'Lumang utang sa kuwaderno'." },
   { q: "Bakit 'tantiya' ang profit?", a: "Average cost sa oras ng benta ang gamit nito. Hindi kasama ang nasirang paninda at mga gastos na hindi naitala." },
 ];
 
@@ -248,5 +238,5 @@ export const SETUP_STEPS = {
       OTHER_RETAIL: "Piraso ang karaniwang base unit.",
     },
   },
-  customers: { title: "Mga suki na may utang", icon: "bi-person-lines-fill", desc: "Ilagay ang mga customer na pinapautang at ang kanilang credit limit. Ang lumang utang ay sa Adjustment → Dagdag.", route: "/customers", cta: "Buksan ang Customers" },
+  customers: { title: "Mga suki na may utang", icon: "bi-person-lines-fill", desc: "Ilagay ang mga customer na pinapautang: credit limit (default ₱5,000), at kung mayroon, ang kasalukuyang utang at kailan ito inutang.", route: "/customers", cta: "Buksan ang Customers" },
 };
