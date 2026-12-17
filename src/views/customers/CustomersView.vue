@@ -22,8 +22,9 @@ const view = ref(null); // { kind: "profile" | "orders" | "utang", id, name }
 const loading = ref(false);
 const error = ref("");
 const modal = ref(false);
-const DEFAULT_LIMIT = "5000"; // default na credit limit ng bagong customer (puwedeng palitan)
-const form = reactive({ name: "", phone: "", address: "", creditLimit: DEFAULT_LIMIT, notes: "", openingBalance: "0", openingDate: "" });
+// Default na credit limit ng bagong customer: galing sa Settings (₱5,000 sa simula), puwedeng palitan
+const defaultLimit = () => String((auth.settings.defaultCreditLimitC ?? 500000) / 100);
+const form = reactive({ name: "", phone: "", address: "", creditLimit: defaultLimit(), notes: "", openingBalance: "0", openingDate: "" });
 // Ngayon (PH) bilang YYYY-MM-DD: pinakahuling petsang puwede sa "kailan inutang"
 const todayPH = () => new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
 const openingOverLimit = computed(() => Number(form.openingBalance) > 0 && Number(form.creditLimit || 0) >= 0 && Number(form.openingBalance) > Number(form.creditLimit || 0));
@@ -85,7 +86,7 @@ function archiveToUtang() {
 }
 
 function openNew() {
-  Object.assign(form, { name: f.search, phone: "", address: "", creditLimit: isAdmin ? DEFAULT_LIMIT : "", notes: "", openingBalance: "0", openingDate: "" });
+  Object.assign(form, { name: f.search, phone: "", address: "", creditLimit: isAdmin ? defaultLimit() : "", notes: "", openingBalance: "0", openingDate: "" });
   formErr.value = "";
   modal.value = true;
 }
@@ -254,7 +255,7 @@ onMounted(() => {
         </div>
         <div class="mb-2"><label class="form-label small fw-semibold" for="cAddr">Address</label><input id="cAddr" v-model.trim="form.address" class="form-control form-control-sm" /></div>
         <div class="mb-2"><label class="form-label small fw-semibold" for="cNotes">Notes</label><input id="cNotes" v-model.trim="form.notes" class="form-control form-control-sm" /></div>
-        <div v-if="!isAdmin" class="small text-muted">Ang admin ang magse-set ng credit limit bago makapag-utang.</div>
+        <div v-if="!isAdmin" class="small text-muted">Credit limit: {{ pesoC(auth.settings.defaultCreditLimitC ?? 500000) }} (default ng negosyo; ang Admin ang puwedeng magpalit).</div>
         <div v-if="formErr" class="alert alert-danger small py-2 mt-2 mb-0">{{ formErr }}</div>
       </form>
       <template #footer>

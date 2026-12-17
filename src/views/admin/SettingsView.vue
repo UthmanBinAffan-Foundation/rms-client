@@ -17,7 +17,7 @@ const form = reactive({
   profile: { businessName: "", ownerName: "", address: "", contactNumber: "", messengerId: "" },
   enabledBusinessTypes: [], primaryBusinessType: "",
   features: {}, allowNegativeStock: false, enabledPaymentMethods: [],
-  cashierMaxDiscountPct: 0, creditLimitPolicy: "BLOCK", cashierCanPayout: false, expiryWarnDays: 30, posLayout: "BUTTONS", codeType: "BARCODE",
+  cashierMaxDiscountPct: 0, creditLimitPolicy: "BLOCK", defaultCreditLimit: 5000, cashierCanPayout: false, expiryWarnDays: 30, posLayout: "BUTTONS", codeType: "BARCODE",
   printing: { method: "BROWSER", cashDrawer: false, drawerPin: 2 },
 });
 
@@ -33,6 +33,7 @@ async function load() {
     form.features = { ...data.settings.features };
     form.printing = { method: "BROWSER", cashDrawer: false, drawerPin: 2, ...(data.settings.printing || {}) };
     for (const k of ["allowNegativeStock", "enabledPaymentMethods", "cashierMaxDiscountPct", "creditLimitPolicy", "cashierCanPayout", "expiryWarnDays", "posLayout", "codeType"]) form[k] = data.settings[k] ?? form[k];
+    form.defaultCreditLimit = (data.settings.defaultCreditLimitC ?? 500000) / 100;
   } catch (e) {
     error.value = errMsg(e);
   } finally {
@@ -139,6 +140,11 @@ onMounted(load);
             <div class="col-md-6">
               <label class="form-label small" for="sDisc">Max discount ng cashier nang walang Admin PIN (%)</label>
               <input id="sDisc" v-model.number="form.cashierMaxDiscountPct" type="number" min="0" max="100" step="0.5" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small" for="sDefLimit">Default na credit limit ng bagong customer (₱)</label>
+              <input id="sDefLimit" v-model="form.defaultCreditLimit" type="number" min="0" step="0.01" class="form-control form-control-sm" aria-describedby="sDefLimitHelp" />
+              <div id="sDefLimitHelp" class="form-text">Para sa bagong customer na ginawa sa POS, ng cashier, o sa Customers page (puwedeng palitan kada customer). 0 = bawal mag-utang hangga't hindi binabago ng Admin.</div>
             </div>
             <div class="col-md-6">
               <label class="form-label small" for="sCredit">Lampas sa credit limit</label>
