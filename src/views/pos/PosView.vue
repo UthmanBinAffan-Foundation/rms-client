@@ -97,8 +97,16 @@ async function openShift() {
 // ------------------------------------------------------------------ cart
 const slim = (p) => ({ _id: p._id, name: p.name, sku: p.sku, baseUnit: p.baseUnit, allowFraction: p.allowFraction, units: p.units });
 
-// Settings → POS: search box (default) o mga button ayon sa category
-const buttonsLayout = computed(() => auth.settings.posLayout === "BUTTONS");
+// Display mode ng POS: mga button ayon sa category o search bar.
+// Default = Settings → POS (default ay buttons); puwedeng i-toggle dito, naaalala kada device.
+const LAYOUT_KEY = "pos.layout";
+const layout = ref(localStorage.getItem(LAYOUT_KEY) || auth.settings.posLayout || "BUTTONS");
+const buttonsLayout = computed(() => layout.value === "BUTTONS");
+function setLayout(v) {
+  layout.value = v;
+  localStorage.setItem(LAYOUT_KEY, v);
+  if (v === "SEARCH") focusSearch();
+}
 function addProduct(p, unitCode = null, { focus = true } = {}) {
   const units = sellUnits(p);
   if (!units.length) { quoteErr.value = `Hindi ibinebenta ang ${p.name}.`; return; }
@@ -300,7 +308,7 @@ watch(done, (d) => { drawerOpened.value = !!d && hasCash(d.sale) && openDrawer(a
 
 // ------------------------------------------------------------------ keyboard
 function onKey(e) {
-  if (e.key === "F2") { e.preventDefault(); focusSearch(); }
+  if (e.key === "F2") { e.preventDefault(); if (buttonsLayout.value) setLayout("SEARCH"); else focusSearch(); }
   if (e.key === "F9" && !done.value) { e.preventDefault(); openPay(); }
   if (e.key === "Enter" && payModal.value && !pay.busy && (e.ctrlKey || e.target?.id === "payCash")) { e.preventDefault(); complete(); }
   if (e.key === "Enter" && done.value && !payModal.value) { e.preventDefault(); newSale(); }
@@ -375,7 +383,14 @@ onBeforeUnmount(() => {
       <div class="col-lg-8">
         <div class="card border-0 shadow-sm rounded-4">
           <div class="card-body p-3">
-            <!-- Isa lang: search box (default) o mga button, ayon sa Settings → POS -->
+            <!-- Display mode: isa lang ang lalabas (mga button o search bar) -->
+            <div class="d-flex align-items-center gap-2 mb-2">
+              <span class="small text-muted d-none d-sm-inline">Display:</span>
+              <div class="btn-group btn-group-sm" role="group" aria-label="Display mode ng POS">
+                <button type="button" class="btn" :class="buttonsLayout ? 'btn-primary' : 'btn-outline-primary'" :aria-pressed="buttonsLayout" @click="setLayout('BUTTONS')"><i class="bi bi-grid-3x3-gap me-1"></i>Buttons</button>
+                <button type="button" class="btn" :class="!buttonsLayout ? 'btn-primary' : 'btn-outline-primary'" :aria-pressed="!buttonsLayout" @click="setLayout('SEARCH')"><i class="bi bi-search me-1"></i>Search bar</button>
+              </div>
+            </div>
             <PosButtons v-if="buttonsLayout" @select="(p, unit) => addProduct(p, unit, { focus: false })" />
             <ProductPicker v-else ref="picker" scan offline-ok size="lg" placeholder="I-scan ang barcode o hanapin ang produkto… (F2)" @select="addProduct" />
             <div class="table-responsive mt-3">

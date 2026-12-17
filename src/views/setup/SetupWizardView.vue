@@ -6,6 +6,7 @@ import { useAuthStore } from "../../stores/auth.js";
 import { useSetupStore } from "../../stores/setup.js";
 import { SETUP_STEPS } from "../../guide/content.js";
 import ProductFormModal from "../../components/ProductFormModal.vue";
+import SetupHideModal from "../../components/SetupHideModal.vue";
 import { pesoC } from "../../utils/qty.js";
 import { imageUrl, showImage, markBroken } from "../../utils/productImage.js";
 import { iconFor } from "../../utils/productIcons.js";
@@ -153,8 +154,9 @@ async function finish() {
   await run(() => setup.finish(), "");
   if (!error.value) router.push("/dashboard");
 }
-async function hide() {
-  await setup.dismiss();
+const hideOpen = ref(false);
+function onHidden() {
+  hideOpen.value = false;
   router.push("/dashboard");
 }
 
@@ -175,7 +177,7 @@ onMounted(async () => {
         </div>
       </div>
       <div class="ms-auto d-flex gap-2">
-        <button class="btn btn-outline-secondary btn-sm" @click="hide"><i class="bi bi-eye-slash me-1"></i>Itago muna</button>
+        <button v-if="setup.status?.active" class="btn btn-outline-secondary btn-sm" @click="hideOpen = true"><i class="bi bi-eye-slash me-1"></i>Itago ang Setup guide</button>
         <button class="btn btn-success btn-sm" :disabled="!setup.status?.canFinish || busy" :title="setup.status?.canFinish ? '' : `May ${setup.progress.requiredLeft} pang kailangang hakbang`" @click="finish">
           <i class="bi bi-flag me-1"></i>Tapusin ang setup
         </button>
@@ -339,6 +341,7 @@ onMounted(async () => {
       </div>
     </div>
     <ProductFormModal v-if="prodModal" :categories="categories" :preset="prodModal.preset" @saved="onProductSaved" @close="prodModal = null" @category-added="(c) => categories.push(c)" />
+    <SetupHideModal v-if="hideOpen" @close="hideOpen = false" @hidden="onHidden" />
   </div>
 </template>
 

@@ -17,7 +17,7 @@ const form = reactive({
   profile: { businessName: "", ownerName: "", address: "", contactNumber: "", messengerId: "" },
   enabledBusinessTypes: [], primaryBusinessType: "",
   features: {}, allowNegativeStock: false, enabledPaymentMethods: [],
-  cashierMaxDiscountPct: 0, creditLimitPolicy: "BLOCK", cashierCanPayout: false, expiryWarnDays: 30, posLayout: "SEARCH", codeType: "BARCODE",
+  cashierMaxDiscountPct: 0, creditLimitPolicy: "BLOCK", cashierCanPayout: false, expiryWarnDays: 30, posLayout: "BUTTONS", codeType: "BARCODE",
   printing: { method: "BROWSER", cashDrawer: false, drawerPin: 2 },
 });
 
@@ -149,10 +149,10 @@ onMounted(load);
             <div class="col-md-6">
               <label class="form-label small" for="sPosLayout">Pagpili ng produkto sa POS</label>
               <select id="sPosLayout" v-model="form.posLayout" class="form-select form-select-sm" aria-describedby="sPosLayoutHelp">
-                <option value="SEARCH">Search box na may autofill (default)</option>
-                <option value="BUTTONS">Mga button ayon sa category (may icon)</option>
+                <option value="BUTTONS">Mga button ayon sa category (may icon) (default)</option>
+                <option value="SEARCH">Search box na may autofill</option>
               </select>
-              <div id="sPosLayoutHelp" class="form-text">Isa lang ang lalabas sa POS. Sa mga button: walang search box, pero gumagana pa rin ang barcode scanner. Ang icon ay puwedeng palitan o alisin sa Products.</div>
+              <div id="sPosLayoutHelp" class="form-text">Ito ang unang lalabas sa POS; puwede itong i-toggle sa POS mismo (Buttons / Search bar), at naaalala iyon kada device. Isa lang ang lalabas sa POS. Sa mga button: walang search box, pero gumagana pa rin ang barcode scanner. Ang icon ay puwedeng palitan o alisin sa Products.</div>
             </div>
             <div class="col-md-6">
               <label class="form-label small" for="sCodeType">Code ng produkto sa label</label>

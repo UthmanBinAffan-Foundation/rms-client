@@ -4,6 +4,7 @@ import { useRoute, useRouter } from "vue-router";
 import { useAuthStore } from "../../stores/auth.js";
 import { useSetupStore } from "../../stores/setup.js";
 import GuidePanel from "../../components/GuidePanel.vue";
+import SetupHideModal from "../../components/SetupHideModal.vue";
 import SidebarNav from "../../components/SidebarNav.vue";
 import ChangePasswordModal from "../../components/ChangePasswordModal.vue";
 import InstallGuide from "../../components/InstallGuide.vue";
@@ -19,6 +20,7 @@ const router = useRouter();
 const auth = useAuthStore();
 const setup = useSetupStore();
 const guideOpen = ref(false);
+const hideSetupOpen = ref(false); // ✕ sa Setup button → kumpirmasyon bago itago
 // Puwedeng buksan ng ibang page ang gabay sa isang paksa: window.dispatchEvent(new CustomEvent("open-guide", { detail: "import-excel" }))
 const guideTopic = ref("");
 const onOpenGuide = (e) => { guideTopic.value = typeof e.detail === "string" ? e.detail : ""; guideOpen.value = true; };
@@ -155,11 +157,15 @@ watch(() => route.path, () => { if (setupOn.value) setup.load().catch(() => {});
     <InstallGuide v-if="installGuideOpen" @close="installGuideOpen = false" />
 
     <!-- Setup progress (habang hindi pa tapos ang setup) -->
-    <router-link v-if="showPill" to="/setup" class="setup-pill shadow text-decoration-none">
-      <i class="bi bi-magic me-2"></i>
-      <span class="me-2">Setup <strong>{{ setup.progress.done }}/{{ setup.progress.total || "…" }}</strong></span>
-      <span class="badge text-bg-light">Ituloy</span>
-    </router-link>
+    <div v-if="showPill" class="setup-pill shadow">
+      <router-link to="/setup" class="d-inline-flex align-items-center text-white text-decoration-none">
+        <i class="bi bi-magic me-2"></i>
+        <span class="me-2">Setup <strong>{{ setup.progress.done }}/{{ setup.progress.total || "…" }}</strong></span>
+        <span class="badge text-bg-light">Ituloy</span>
+      </router-link>
+      <button type="button" class="btn btn-sm setup-pill-x ms-1" title="Itago ang Setup guide" aria-label="Itago ang Setup guide" @click="hideSetupOpen = true"><i class="bi bi-x-lg"></i></button>
+    </div>
+    <SetupHideModal v-if="hideSetupOpen" @close="hideSetupOpen = false" @hidden="hideSetupOpen = false" />
 
     <div v-if="auth.impersonating" class="imp-banner shadow">
       <i class="bi bi-eye me-1"></i>Viewing: <strong>{{ auth.impersonating.businessName }}</strong>
@@ -174,7 +180,9 @@ watch(() => route.path, () => { if (setupOn.value) setup.load().catch(() => {});
 .setup-pill { position: fixed; right: 16px; bottom: 16px; z-index: 1030; background: var(--bs-success); color: #fff; border-radius: 999px; padding: 8px 14px; font-size: 0.85rem; display: inline-flex; align-items: center; }
 /* Puwang sa ibaba para hindi matakpan ng Setup button ang huling laman (pagination, Burahin ang cart) */
 .pill-space { padding-bottom: 64px; }
-.setup-pill:hover { filter: brightness(1.05); color: #fff; }
+.setup-pill a:hover { filter: brightness(1.08); }
+.setup-pill-x { color: #fff; padding: 0 0.35rem; line-height: 1; border: 0; opacity: 0.85; }
+.setup-pill-x:hover, .setup-pill-x:focus-visible { color: #fff; opacity: 1; background: rgba(255, 255, 255, 0.2); }
 .imp-banner { position: fixed; bottom: 0; left: 0; right: 0; z-index: 1080; background: #ffc107; color: #212529; font-size: 0.8rem; text-align: center; padding: 6px 12px; }
 .sidebar { position: fixed; top: 0; left: 0; height: 100%; width: 260px; z-index: 1050; transform: translateX(-100%); transition: transform 0.3s ease; }
 .sidebar.open { transform: translateX(0); }

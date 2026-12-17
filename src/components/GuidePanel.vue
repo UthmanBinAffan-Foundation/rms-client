@@ -30,6 +30,21 @@ const busy = ref(false);
 
 watch(() => props.open, (o) => { if (o && canSetup.value) setup.load().catch(() => {}); });
 
+// On/off ng Setup guide (Setup button + kusang pagbukas ng wizard)
+const toggleErr = ref("");
+async function toggleSetup(on) {
+  busy.value = true;
+  toggleErr.value = "";
+  try {
+    if (on) await setup.reopen();
+    else await setup.dismiss();
+  } catch (e) {
+    toggleErr.value = e?.response?.data?.message || "Hindi nabago. Subukan ulit.";
+  } finally {
+    busy.value = false;
+  }
+}
+
 async function openWizard() {
   busy.value = true;
   try {
@@ -63,6 +78,12 @@ async function openWizard() {
             </div>
             <button class="btn btn-primary btn-sm" :disabled="busy" @click="openWizard">{{ setup.active ? "Ituloy" : "Buksan ulit" }}</button>
           </div>
+          <div v-if="setup.status" class="form-check form-switch mt-2 mb-0">
+            <input id="setupShow" class="form-check-input" type="checkbox" role="switch" :checked="setup.active" :disabled="busy" @change="toggleSetup($event.target.checked)" />
+            <label class="form-check-label" for="setupShow">Ipakita ang Setup guide</label>
+            <div class="text-muted">Ang Setup button sa ibaba ng screen at ang kusang pagbukas ng wizard.</div>
+          </div>
+          <div v-if="toggleErr" class="text-danger mt-1">{{ toggleErr }}</div>
         </div></div>
 
         <label class="form-label small text-muted mb-1" for="guidePick">Gabay para sa</label>
