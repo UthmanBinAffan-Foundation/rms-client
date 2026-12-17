@@ -50,10 +50,11 @@ export const GUIDE = {
       "Salain ayon sa petsa, status o sale no.",
       "I-click ang benta para makita ang detalye at resibo.",
       "Reprint: may tatak na REPRINT at naitatala sa audit log.",
+      "Edit (Admin PIN): itama ang maling input (produkto, dami, customer, bayad) habang bukas pa ang shift. Mava-void ang luma at papalitan ng bagong resibo.",
       "Void (Admin PIN): buong benta, habang bukas pa ang shift nito.",
       "Refund (Admin PIN): piliin ang item at dami, kung ibabalik sa stock, at paraan ng pagbalik ng pera.",
     ],
-    tips: ["Sarado na ang shift? Hindi na ma-void, kaya Refund ang gamitin."],
+    tips: ["Sarado na ang shift? Hindi na ma-edit o ma-void, kaya Refund ang gamitin."],
   },
   shift: {
     title: "Cash Shift", roles: "all",
@@ -214,7 +215,7 @@ export const GUIDE = {
 
 export const FAQ = [
   { q: "Bakit ako na-logout?", a: "Sa 3:00 AM nagsisimula ang bagong araw, kaya nala-logout ang lahat. Napapa-logout din kapag napalitan ang password o matagal kang walang ginagawa." },
-  { q: "Mali ang na-punch na benta?", a: "Kung bukas pa ang shift: Void (Admin PIN). Kung sarado na: Refund." },
+  { q: "Mali ang na-punch na benta?", a: "Kung bukas pa ang shift: Edit (itama at i-save) o Void (Admin PIN). Kung sarado na: Refund." },
   { q: "Kulang ang kaha pagsara?", a: "Ilagay ang totoong nabilang at ang dahilan. Makikita ito ng Admin sa Cashier shifts report." },
   { q: "Paano ilalagay ang lumang utang?", a: "Sa Bagong Customer: ilagay ang 'Kasalukuyang utang' at 'Kailan inutang'. Kung nagawa na ang customer: Adjustment → Dagdag → 'Lumang utang sa kuwaderno'." },
   { q: "Bakit 'tantiya' ang profit?", a: "Average cost sa oras ng benta ang gamit nito. Hindi kasama ang nasirang paninda at mga gastos na hindi naitala." },
@@ -224,7 +225,7 @@ export const FAQ = [
 export const SETUP_STEPS = {
   business: { title: "Uri ng negosyo at features", icon: "bi-grid", desc: "Ang uri ng negosyo mo ang magse-set ng default na features (sako/kg, barcode, utang…).", inline: "business" },
   payments: { title: "Bayad at patakaran sa POS", icon: "bi-credit-card", desc: "Paraan ng bayad, max discount ng cashier nang walang PIN, at patakaran kapag lampas sa credit limit.", inline: "payments" },
-  pin: { title: "Admin PIN", icon: "bi-shield-lock", desc: "4–6 na numero na ilalagay mo sa POS para i-approve ang void, refund, malaking discount at utang na lampas sa limit.", inline: "pin" },
+  pin: { title: "Admin PIN", icon: "bi-shield-lock", desc: "4–6 na numero na ilalagay mo sa POS para i-approve ang edit ng benta, void, refund, malaking discount at utang na lampas sa limit.", inline: "pin" },
   branch: { title: "Branch at resibo", icon: "bi-receipt", desc: "Address ng tindahan at itsura ng resibo (58mm o 80mm, footer). Magdagdag ng branch sa Branches page kung marami.", inline: "branch" },
   cashier: { title: "Cashier account", icon: "bi-person-badge", desc: "Isang account kada cashier, naka-assign sa branch. Laktawan kung ikaw lang ang magbebenta.", inline: "cashier" },
   products: {

@@ -1,5 +1,6 @@
 <script setup>
 import { ref, reactive, computed, onMounted } from "vue";
+import { useRouter } from "vue-router";
 import api, { errMsg } from "../services/api.js";
 import { useAuthStore } from "../stores/auth.js";
 import { pesoC, fmtM } from "../utils/qty.js";
@@ -9,11 +10,14 @@ import AppModal from "./AppModal.vue";
 import ApprovalFields from "./ApprovalFields.vue";
 import ReceiptPaper from "./ReceiptPaper.vue";
 
-// Detalye ng isang benta: resibo (reprint), void, refund.
-// Ang cashier ay kailangan ng Admin PIN sa void at refund.
+// Detalye ng isang benta: resibo (reprint), edit, void, refund.
+// Ang cashier ay kailangan ng Admin PIN sa edit, void at refund.
+// Edit: bubuksan sa POS ang laman ng benta; pag-save, iv-void ang luma at gagawa ng bago (sabay).
 const props = defineProps({ saleId: { type: String, required: true } });
 const emit = defineEmits(["close", "changed"]);
 const auth = useAuthStore();
+const router = useRouter();
+const canEdit = ref(false);
 
 const sale = ref(null);
 const receipt = ref(null);
@@ -52,6 +56,7 @@ async function load() {
     const { data } = await api.get(`/sales/${props.saleId}`);
     sale.value = data.sale;
     receipt.value = data.receipt;
+    canEdit.value = !!data.canEdit;
   } catch (e) {
     err.value = errMsg(e);
   }
@@ -69,6 +74,11 @@ async function reprint(pdf = false) {
   }
 }
 
+function startEdit() {
+  emit("close");
+  router.push({ path: "/pos", query: { edit: sale.value._id } });
+}
+
 function startRefund() {
   refundForm.lines = sale.value.lines.map((l, index) => ({ index, qty: "", restock: true })).filter((r) => remaining(sale.value.lines[r.index]) > 0);
   refundForm.reason = "";
@@ -84,6 +94,7 @@ async function doVoid() {
   try {
     const { data } = await api.post(`/sales/${props.saleId}/void`, { reason: voidForm.reason, ...(auth.isAdmin ? {} : { approval: { ...approval } }) });
     sale.value = data.sale;
+    canEdit.value = false;
     mode.value = "view";
     notice.value = "Na-void ang benta. Naibalik ang stock at ang bayad.";
     emit("changed");
@@ -104,6 +115,7 @@ async function doRefund() {
       ...(auth.isAdmin ? {} : { approval: { ...approval } }),
     });
     sale.value = data.sale;
+    canEdit.value = false;
     mode.value = "view";
     notice.value = `Refund ${data.refundNo}: ${pesoC(data.amountC)} — ibigay sa customer.`;
     emit("changed");
@@ -147,8 +159,15 @@ onMounted(load);
           </table>
           <div v-if="sale.creditApprovedByName" class="small text-muted">Utang na lampas sa limit — approved ni {{ sale.creditApprovedByName }}</div>
           <div v-if="sale.discountApprovedByName" class="small text-muted">Discount approved ni {{ sale.discountApprovedByName }}</div>
+          <div v-if="sale.replacesSaleNo" class="alert alert-info small py-2">
+            <i class="bi bi-pencil-square me-1"></i>Inedit na bersyon ng <strong>{{ sale.replacesSaleNo }}</strong> (na-void na ang luma).
+          </div>
           <div v-if="sale.status === 'VOIDED'" class="alert alert-danger small py-2">
+            <template v-if="sale.replacedBySaleNo"><i class="bi bi-pencil-square me-1"></i>Inedit — ang tamang benta ay <strong>{{ sale.replacedBySaleNo }}</strong>.<br /></template>
             Na-void ni {{ sale.voidedByName }}<span v-if="sale.voidApprovedByName"> (approved: {{ sale.voidApprovedByName }})</span> — {{ sale.voidReason }}
+          </div>
+          <div v-else-if="canVoid && !canEdit && !sale.offline" class="small text-muted mb-2">
+            <i class="bi bi-info-circle me-1"></i>Sarado na ang shift ng bentang ito kaya hindi na ito ma-edit o ma-void. Refund na lang ang puwede.
           </div>
           <div v-for="r in sale.refunds" :key="r.refundNo" class="alert alert-warning small py-2 mb-2">
             <strong>{{ r.refundNo }}</strong> · {{ pesoC(r.amountC) }} ({{ PAYMENT_LABELS[r.method] || r.method }}) · {{ r.byName }}<span v-if="r.approvedByName"> / approved: {{ r.approvedByName }}</span> — {{ r.reason }}
@@ -212,6 +231,7 @@ onMounted(load);
 
     <template #footer>
       <template v-if="sale && mode === 'view'">
+        <button v-if="canEdit" class="btn btn-outline-primary btn-sm" title="Itama ang mali sa benta (produkto, dami, customer, bayad)" @click="startEdit"><i class="bi bi-pencil-square me-1"></i>Edit</button>
         <button v-if="canVoid" class="btn btn-outline-danger btn-sm me-auto" @click="mode = 'void'; actionErr = ''; voidForm.reason = ''"><i class="bi bi-x-octagon me-1"></i>Void</button>
         <button v-if="canRefund" class="btn btn-outline-warning btn-sm" :class="{ 'me-auto': !canVoid }" @click="startRefund"><i class="bi bi-arrow-counterclockwise me-1"></i>Refund</button>
         <button v-if="usesRawBT(auth)" class="btn btn-outline-secondary btn-sm" title="Browser print / Save as PDF" @click="reprint(true)"><i class="bi bi-file-earmark-pdf me-1"></i>PDF</button>

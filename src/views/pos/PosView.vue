@@ -1,5 +1,6 @@
 <script setup>
 import { ref, reactive, computed, watch, onMounted, onBeforeUnmount, nextTick } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import api, { errMsg } from "../../services/api.js";
 import { useAuthStore } from "../../stores/auth.js";
 import { pesoC, fmtM, newKey } from "../../utils/qty.js";
@@ -25,6 +26,8 @@ import { priceCartLocal } from "../../offline/pricing.js";
 // ============================================================================
 
 const auth = useAuthStore();
+const route = useRoute();
+const router = useRouter();
 const branchId = computed(() => auth.activeBranch?.id || "");
 const CART_KEY = computed(() => `pos-cart:${auth.username}:${branchId.value}`);
 const SESSION_KEY = computed(() => `pos-session:${auth.user?.id}:${branchId.value}`);
@@ -41,6 +44,10 @@ const picker = ref(null);
 const cart = ref([]);
 const txnDiscount = ref("");
 const customer = ref(null);
+// Edit ng naunang benta (galing sa Sales → Edit): { _id, saleNo, customer, creditC, payments }
+const editing = ref(null);
+const editReason = ref("");
+const editLoading = ref(false);
 const quote = ref(null);
 const quoteErr = ref("");
 const quoting = ref(false);
@@ -141,6 +148,7 @@ function clearCart() {
   cart.value = [];
   txnDiscount.value = "";
   customer.value = null;
+  editing.value = null;
   quote.value = null;
   focusSearch();
 }
@@ -179,8 +187,8 @@ async function runQuote() {
   }
 }
 
-watch([cart, txnDiscount, customer], () => {
-  localStorage.setItem(CART_KEY.value, JSON.stringify({ cart: cart.value, txnDiscount: txnDiscount.value, customer: customer.value }));
+watch([cart, txnDiscount, customer, editing], () => {
+  localStorage.setItem(CART_KEY.value, JSON.stringify({ cart: cart.value, txnDiscount: txnDiscount.value, customer: customer.value, editing: editing.value }));
   clearTimeout(quoteTimer);
   quoteTimer = setTimeout(runQuote, 250);
 }, { deep: true });
@@ -202,10 +210,17 @@ const quickCash = computed(() => {
   for (const step of [20, 50, 100, 500, 1000]) set.add(Math.ceil(need / step) * step);
   return [...set].filter((v) => v > 0).sort((a, b) => a - b).slice(0, 5);
 });
-const needsApproval = computed(() => (!!quote.value?.needsApproval || pay.needPin) && !auth.isAdmin && !offlineQuote.value);
+const needsApproval = computed(() => (!!quote.value?.needsApproval || pay.needPin || !!editing.value) && !auth.isAdmin && !offlineQuote.value);
+const approvalLabel = computed(() => {
+  if (editing.value) return `Pag-edit ng ${editing.value.saleNo} — kailangan ng Admin PIN`;
+  if (pay.needPin) return "Lampas sa credit limit — kailangan ng Admin PIN";
+  return `Discount na ${pesoC(quote.value?.totalDiscountC || 0)} — kailangan ng Admin PIN`;
+});
 // Offline: walang paraan para sa Admin PIN
 const offlineBlocked = computed(() => (offlineQuote.value && quote.value?.needsApproval && !auth.isAdmin ? `Lampas sa ${auth.settings.cashierMaxDiscountPct || 0}% na discount — kailangan ng internet para sa Admin PIN.` : ""));
-const creditRoomC = computed(() => (customer.value ? Math.max(0, customer.value.creditLimitC - customer.value.balanceC) : 0));
+// Edit sa parehong customer: mababawas muna ang dating utang ng bentang ine-edit
+const freedCreditC = computed(() => (editing.value && customer.value && editing.value.customer === customer.value._id ? editing.value.creditC || 0 : 0));
+const creditRoomC = computed(() => (customer.value ? Math.max(0, customer.value.creditLimitC - customer.value.balanceC + freedCreditC.value) : 0));
 
 async function openPay() {
   if (!cart.value.length || payModal.value) return;
@@ -217,6 +232,7 @@ async function openPay() {
   pay.others = Object.fromEntries(enabledNonCash.value.map((m) => [m, { amount: "", reference: "" }]));
   pay.err = "";
   pay.errDetails = null;
+  if (!editing.value) editReason.value = "";
   payModal.value = true;
   nextTick(() => document.getElementById("payCash")?.focus());
 }
@@ -231,11 +247,16 @@ async function complete() {
   }
   if (creditC.value > 0) payments.push({ method: "CREDIT", amount: pay.credit });
   if (cashNeededC.value > 0) payments.push({ method: "CASH", amount: pay.cash || "0" });
+  if (offlineQuote.value && editing.value) { pay.err = "Kailangan ng internet para mag-edit ng benta."; pay.busy = false; return; }
   if (offlineQuote.value) {
     try { await saveOffline(newKey(), payments); } catch (e) { pay.err = e.message; } finally { pay.busy = false; }
     return;
   }
-  const body = { ...cartBody(), customer: customer.value?._id || undefined, payments, ...(needsApproval.value ? { approval: { ...approval } } : {}) };
+  const body = {
+    ...cartBody(), customer: customer.value?._id || undefined, payments,
+    ...(editing.value ? { replaces: { sale: editing.value._id, reason: editReason.value || undefined } } : {}),
+    ...(needsApproval.value ? { approval: { ...approval } } : {}),
+  };
   // Parehong laman (hal. retry pagkatapos mawalan ng internet) → parehong key → hindi madodoble
   const json = JSON.stringify(body);
   const key = lastAttempt.body === json ? lastAttempt.key : newKey();
@@ -250,13 +271,15 @@ async function complete() {
     cart.value = [];
     txnDiscount.value = "";
     customer.value = null;
+    editing.value = null;
+    editReason.value = "";
     quote.value = null;
     approval.pin = "";
     api.get("/cash-sessions/current").then((r) => { if (r.data.session) session.value = r.data.session; }).catch(() => {});
   } catch (e) {
     // Naputol ang internet habang nagpapadala → i-save offline gamit ang PAREHONG key.
     // Kung naitala pala ng server ang una, malalaman sa sync (IDEMPOTENCY_MISMATCH) at hindi madodoble.
-    if (!e.response && !creditC.value && !needsApproval.value) {
+    if (!e.response && !creditC.value && !needsApproval.value && !editing.value) {
       try {
         quote.value = localQuote();
         await saveOffline(key, payments);
@@ -272,6 +295,7 @@ async function complete() {
     }
     if (d?.code === "APPROVAL_REQUIRED") pay.needPin = true;
     if (d?.code === "NO_OPEN_SESSION" || d?.code === "SESSION_CLOSED") { payModal.value = false; loadSession(); }
+    if (d?.code === "NOT_EDITABLE") editing.value = null;
   } finally {
     pay.busy = false;
   }
@@ -315,6 +339,49 @@ async function saveOffline(key, payments) {
   if (session.value?.summary) session.value.summary.salesCount += 1;
 }
 
+// ------------------------------------------------------------------ edit
+// Ilalagay sa cart ang laman ng naunang benta. Pag-"Tapusin", iv-void ang luma at gagawa ng bago (sabay sa server).
+async function loadForEdit(id) {
+  router.replace({ query: {} });
+  if (editing.value?._id === id) return;
+  if (!offline.online) { quoteErr.value = "Kailangan ng internet para mag-edit ng benta."; return; }
+  if (cart.value.length && !window.confirm("May laman ang cart. Papalitan ito ng bentang ie-edit?")) return;
+  editLoading.value = true;
+  quoteErr.value = "";
+  try {
+    const { data } = await api.get(`/sales/${id}`);
+    const s = data.sale;
+    if (!data.canEdit) throw new Error(s.status === "VOIDED" ? `Na-void na ang ${s.saleNo}.` : s.status !== "COMPLETED" ? `May refund na ang ${s.saleNo} — hindi na ma-edit.` : `Sarado na ang shift ng ${s.saleNo} — refund na lang ang puwede.`);
+    const ids = [...new Set(s.lines.map((l) => String(l.product)))];
+    const prods = Object.fromEntries(await Promise.all(ids.map(async (pid) => {
+      try { return [pid, (await api.get(`/products/${pid}`)).data]; } catch { return [pid, null]; }
+    })));
+    const missing = s.lines.find((l) => !prods[String(l.product)]);
+    if (missing) throw new Error(`Hindi na makita ang produktong ${missing.nameSnapshot}.`);
+    const cust = s.customer ? (await api.get(`/customers/${s.customer}`).catch(() => null))?.data : null;
+    cart.value = s.lines.map((l) => ({
+      id: newKey(), product: slim(prods[String(l.product)]), unit: l.unitCode,
+      qty: String(l.qtyM / 1000), discount: l.discountC ? String(l.discountC / 100) : "",
+    }));
+    txnDiscount.value = s.discountC ? String(s.discountC / 100) : "";
+    customer.value = cust ? { _id: cust._id, name: cust.name, phone: cust.phone, balanceC: cust.balanceC, creditLimitC: cust.creditLimitC } : null;
+    editing.value = { _id: s._id, saleNo: s.saleNo, customer: s.customer ? String(s.customer) : null, creditC: s.creditC || 0, totalC: s.totalC, payments: s.payments.map((p) => ({ method: p.method, amountC: p.amountC })) };
+    editReason.value = "";
+  } catch (e) {
+    quoteErr.value = e.response ? errMsg(e) : e.message;
+  } finally {
+    editLoading.value = false;
+  }
+}
+function cancelEdit() {
+  cart.value = [];
+  txnDiscount.value = "";
+  customer.value = null;
+  editing.value = null;
+  quote.value = null;
+}
+watch(() => route.query.edit, (id) => { if (id && session.value) loadForEdit(String(id)); });
+
 function newSale() {
   done.value = null;
   focusSearch();
@@ -336,11 +403,12 @@ function onKey(e) {
 onMounted(async () => {
   try {
     const saved = JSON.parse(localStorage.getItem(CART_KEY.value) || "null");
-    if (saved?.cart?.length) { cart.value = saved.cart; txnDiscount.value = saved.txnDiscount || ""; customer.value = saved.customer || null; }
+    if (saved?.cart?.length) { cart.value = saved.cart; txnDiscount.value = saved.txnDiscount || ""; customer.value = saved.customer || null; editing.value = saved.editing || null; }
   } catch { /* sira ang naka-save → wala */ }
   window.addEventListener("keydown", onKey);
   await loadSession();
-  if (session.value) focusSearch();
+  if (session.value && route.query.edit) await loadForEdit(String(route.query.edit));
+  else if (session.value) focusSearch();
 });
 onBeforeUnmount(() => {
   window.removeEventListener("keydown", onKey);
@@ -402,6 +470,15 @@ onBeforeUnmount(() => {
       <div class="col-lg-8">
         <div class="card border-0 shadow-sm rounded-4">
           <div class="card-body p-3">
+            <div v-if="editLoading" class="alert alert-info small py-2"><span class="spinner-border spinner-border-sm me-2"></span>Kinukuha ang benta…</div>
+            <div v-if="editing" class="alert alert-primary small py-2 d-flex flex-wrap align-items-center gap-2">
+              <i class="bi bi-pencil-square fs-5"></i>
+              <div class="flex-grow-1">
+                <strong>Ine-edit ang {{ editing.saleNo }}</strong> ({{ pesoC(editing.totalC) }}). Itama ang produkto, dami, customer o bayad.
+                Pag-"Tapusin", ma-void ang luma at papalitan ng bagong benta.
+              </div>
+              <button type="button" class="btn btn-outline-secondary btn-sm" @click="cancelEdit"><i class="bi bi-x-lg me-1"></i>Kanselahin ang edit</button>
+            </div>
             <!-- Display mode: isa lang ang lalabas (mga button o search bar) -->
             <div class="d-flex align-items-center gap-2 mb-2">
               <span class="small text-muted d-none d-sm-inline">Display:</span>
@@ -483,7 +560,13 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- Bayad -->
-    <AppModal v-if="payModal" title="Bayad" icon="bi-cash-stack" @close="payModal = false">
+    <AppModal v-if="payModal" :title="editing ? `Bayad — edit ng ${editing.saleNo}` : 'Bayad'" icon="bi-cash-stack" @close="payModal = false">
+      <div v-if="editing" class="alert alert-primary small py-2">
+        <div>Dating bayad: <span v-for="(p, i) in editing.payments" :key="i">{{ i ? " · " : "" }}{{ PAYMENT_LABELS[p.method] || p.method }} {{ pesoC(p.amountC) }}</span></div>
+        <div class="text-muted">Ibabalik muna ang dating bayad at utang, saka itatala ang bago.</div>
+        <label class="form-label small fw-semibold mb-0 mt-2" for="editReason">Dahilan ng pag-edit (optional)</label>
+        <input id="editReason" v-model.trim="editReason" maxlength="150" class="form-control form-control-sm" placeholder="hal. Mali ang dami" />
+      </div>
       <div class="text-center mb-3">
         <div class="small text-muted">Kabuuan</div>
         <div class="display-6 fw-bold">{{ pesoC(totalC) }}</div>
@@ -524,12 +607,12 @@ onBeforeUnmount(() => {
         </div>
       </div>
       <div v-else class="alert alert-success small py-2 mt-2">Bayad na lahat (non-cash / utang).</div>
-      <ApprovalFields v-if="needsApproval" v-model:username="approval.username" v-model:pin="approval.pin" class="mt-3" :label="pay.needPin ? 'Lampas sa credit limit — kailangan ng Admin PIN' : `Discount na ${pesoC(quote.totalDiscountC)} — kailangan ng Admin PIN`" />
+      <ApprovalFields v-if="needsApproval" v-model:username="approval.username" v-model:pin="approval.pin" class="mt-3" :label="approvalLabel" />
       <div v-if="pay.err" class="alert alert-danger small py-2 mt-3 mb-0">{{ pay.err }}<div v-if="pay.errDetails" class="fw-semibold">{{ pay.errDetails }}</div></div>
       <template #footer>
         <button class="btn btn-light" @click="payModal = false">Bumalik</button>
         <button class="btn btn-success" :disabled="pay.busy || shortC > 0 || nonCashC > totalC" @click="complete">
-          <span v-if="pay.busy" class="spinner-border spinner-border-sm me-2"></span>Tapusin ang benta
+          <span v-if="pay.busy" class="spinner-border spinner-border-sm me-2"></span>{{ editing ? "I-save ang edit" : "Tapusin ang benta" }}
         </button>
       </template>
     </AppModal>
@@ -540,6 +623,7 @@ onBeforeUnmount(() => {
         <div class="small text-muted">Sukli</div>
         <div class="display-5 fw-bold text-success">{{ pesoC(done.sale.changeC) }}</div>
         <div class="small text-muted">{{ done.sale.saleNo }} · {{ pesoC(done.sale.totalC) }}</div>
+        <div v-if="done.sale.replacesSaleNo" class="small text-primary"><i class="bi bi-pencil-square me-1"></i>Pinalitan ang {{ done.sale.replacesSaleNo }} (na-void na)</div>
         <div v-if="done.offline" class="alert alert-warning small py-2 mt-2 mb-0 text-start">
           <i class="bi bi-wifi-off me-1"></i>Naka-save sa device ({{ done.sale.saleNo }}). Ipapadala kapag may internet na; doon ibibigay ang opisyal na numero.
         </div>
