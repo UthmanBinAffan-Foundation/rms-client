@@ -6,6 +6,7 @@ import { useAuthStore } from "../../stores/auth.js";
 import AppModal from "../../components/AppModal.vue";
 import { formatPeso } from "../../composables/useMoney.js";
 import { BUSINESS_TYPES, businessTypeLabel, ROLE_LABELS } from "../../utils/labels.js";
+import { messengerLink } from "../../utils/messenger.js";
 
 // ============================================================================
 // SuperAdmin console — ayos at kilos ay gaya ng online WRS (Developer Dashboard):
@@ -194,7 +195,7 @@ async function viewDetails(t) {
     detail.value = data;
     loginHist.value = hist.data;
     const x = data.tenant;
-    Object.assign(dEdit, { businessName: x.businessName, ownerName: x.ownerName, contactNumber: x.contactNumber, address: x.address, email: x.email, enabledBusinessTypes: [...(x.enabledBusinessTypes || [])], limits: { ...x.limits } });
+    Object.assign(dEdit, { businessName: x.businessName, ownerName: x.ownerName, contactNumber: x.contactNumber, address: x.address, messengerId: x.messengerId || "", enabledBusinessTypes: [...(x.enabledBusinessTypes || [])], limits: { ...x.limits } });
   } catch (e) { fail(e); }
 }
 async function saveDetails() {
@@ -220,7 +221,7 @@ const newOpen = ref(false);
 const nErr = ref("");
 const nf = reactive({});
 function openNew() {
-  Object.assign(nf, { businessName: "", slug: "", ownerName: "", contactNumber: "", address: "", email: "", username: "admin", password: "", status: "TRIAL", enabledBusinessTypes: ["SARI_SARI"] });
+  Object.assign(nf, { businessName: "", slug: "", ownerName: "", contactNumber: "", address: "", messengerId: "", username: "admin", password: "", status: "TRIAL", enabledBusinessTypes: ["SARI_SARI"] });
   nErr.value = "";
   newOpen.value = true;
 }
@@ -272,7 +273,7 @@ async function delAnn(a) {
 }
 
 // ===================== Billing & Payments =====================
-const billingSettings = reactive({ gcashNumber: "", gcashName: "", qrImageUrl: "", defaultMonthlyFee: 0, trialDays: 14, defaultLimits: { branches: 1, users: 5, products: 0 } });
+const billingSettings = reactive({ messengerPage: "", gcashNumber: "", gcashName: "", qrImageUrl: "", defaultMonthlyFee: 0, trialDays: 14, defaultLimits: { branches: 1, users: 5, products: 0 } });
 const billingSaving = ref(false);
 const feeForm = reactive({ tenantId: "", monthlyFee: "" });
 const payments = ref([]);
@@ -284,7 +285,7 @@ async function fetchBillingSettings() {
 }
 async function saveBillingSettings() {
   billingSaving.value = true;
-  try { await api.put("/superadmin/billing-settings", { ...billingSettings }); notify("Na-save ang billing settings."); } catch (e) { fail(e); } finally { billingSaving.value = false; }
+  try { Object.assign(billingSettings, (await api.put("/superadmin/billing-settings", { ...billingSettings })).data); notify("Na-save ang billing settings."); } catch (e) { fail(e); } finally { billingSaving.value = false; }
 }
 function pickFeeTenant() {
   const t = tenants.value.find((x) => x._id === feeForm.tenantId);
@@ -538,7 +539,7 @@ onUnmounted(() => clearInterval(onlineTimer));
                 <tr>
                   <th class="ps-3" style="width: 180px;">Business Name</th>
                   <th style="width: 110px;">Slug</th>
-                  <th style="width: 170px;">Email / Contact</th>
+                  <th style="width: 170px;">Messenger / Contact</th>
                   <th style="width: 150px;">Uri</th>
                   <th class="text-center" style="width: 110px;">Branch / User / Prod</th>
                   <th class="text-center" style="width: 90px;">Plan</th>
@@ -560,7 +561,12 @@ onUnmounted(() => clearInterval(onlineTimer));
                     <div class="text-muted fw-normal text-truncate" style="font-size: 0.68rem;">{{ t.ownerName || "" }}</div>
                   </td>
                   <td class="text-muted text-truncate" :title="t.slug">{{ t.slug }}</td>
-                  <td class="text-muted text-truncate" :title="`${t.email || ''} ${t.contactNumber || ''}`">{{ t.email || "—" }}<div style="font-size: 0.68rem;">{{ t.contactNumber }}</div></td>
+                  <td class="text-muted text-truncate" :title="`${t.messengerId || ''} ${t.contactNumber || ''}`">
+                    <a v-if="messengerLink(t.messengerId)" :href="messengerLink(t.messengerId)" target="_blank" rel="noopener" class="text-decoration-none" title="Buksan sa Messenger" @click.stop><i class="bi bi-messenger me-1"></i>{{ t.messengerId }}</a>
+                    <span v-else-if="t.messengerId" title="Pangalan sa Messenger (hanapin sa Messenger)"><i class="bi bi-messenger me-1"></i>{{ t.messengerId }}</span>
+                    <template v-else>—</template>
+                    <div style="font-size: 0.68rem;">{{ t.contactNumber }}</div>
+                  </td>
                   <td><span v-for="bt in t.enabledBusinessTypes" :key="bt" class="badge bg-light text-dark border me-1" style="font-size: 0.6rem;">{{ businessTypeLabel(bt) }}</span></td>
                   <td class="text-center"><span class="badge bg-info text-dark" title="Active branches">{{ t.branches }}</span> <span class="badge bg-secondary" title="Users">{{ t.users }}</span> <span class="badge bg-light text-dark border" title="Active products">{{ t.products }}</span></td>
                   <td class="text-center"><span :class="['badge', planColors[effective(t, 'plan')] || 'bg-secondary']">{{ effective(t, "plan") }}</span></td>
@@ -659,6 +665,15 @@ onUnmounted(() => clearInterval(onlineTimer));
           <span v-if="paymentsPending" class="badge bg-warning text-dark">{{ paymentsPending }} pending</span>
         </div>
         <div class="card-body">
+          <!-- Facebook Page ng RDT: dito magme-message ang bagong registration -->
+          <div class="row g-2 align-items-end mb-4">
+            <div class="col-12"><div class="fw-semibold small mb-1"><i class="bi bi-messenger me-1"></i>Facebook Page para sa registration</div>
+              <div class="small text-muted">Kapag may laman, ang Register button ay magbubukas ng Messenger papunta sa Page na ito para i-send ng bagong user ang registration nila. Blangko = walang Messenger step.</div></div>
+            <div class="col-12 col-md-6"><label class="form-label small mb-1" for="gPage">Username o link ng Page</label>
+              <input id="gPage" v-model="billingSettings.messengerPage" type="text" class="form-control form-control-sm" autocapitalize="none" placeholder="hal. rdtsystems o facebook.com/rdtsystems" /></div>
+            <div class="col-6 col-md-4"><a v-if="billingSettings.messengerPage" :href="messengerLink(billingSettings.messengerPage)" target="_blank" rel="noopener" class="btn btn-outline-primary btn-sm w-100"><i class="bi bi-box-arrow-up-right me-1"></i>Subukan ang link</a></div>
+            <div class="col-6 col-md-2"><button class="btn btn-dark btn-sm w-100" :disabled="billingSaving" @click="saveBillingSettings"><i class="bi bi-save me-1"></i>Save</button></div>
+          </div>
           <!-- GCash Settings -->
           <div class="row g-2 align-items-end mb-4">
             <div class="col-12"><div class="fw-semibold small mb-1"><i class="bi bi-qr-code me-1"></i>GCash Receiving Info</div></div>
@@ -936,7 +951,9 @@ onUnmounted(() => clearInterval(onlineTimer));
         <div class="col-md-6"><label class="form-label fw-semibold mb-0">Pangalan</label><input v-model="dEdit.businessName" class="form-control form-control-sm" /></div>
         <div class="col-md-6"><label class="form-label fw-semibold mb-0">May-ari</label><input v-model="dEdit.ownerName" class="form-control form-control-sm" /></div>
         <div class="col-md-6"><label class="form-label fw-semibold mb-0">Contact</label><input v-model="dEdit.contactNumber" class="form-control form-control-sm" /></div>
-        <div class="col-md-6"><label class="form-label fw-semibold mb-0">Email</label><input v-model="dEdit.email" class="form-control form-control-sm" /></div>
+        <div class="col-md-6"><label class="form-label fw-semibold mb-0">Messenger ID / Name
+          <a v-if="messengerLink(detail.tenant.messengerId)" :href="messengerLink(detail.tenant.messengerId)" target="_blank" rel="noopener" class="fw-normal small ms-1"><i class="bi bi-messenger"></i> Buksan</a></label>
+          <input v-model="dEdit.messengerId" class="form-control form-control-sm" placeholder="pangalan, username o link ng Facebook" /></div>
         <div class="col-12"><label class="form-label fw-semibold mb-0">Address</label><input v-model="dEdit.address" class="form-control form-control-sm" /></div>
         <div class="col-12"><label class="form-label fw-semibold mb-1">Uri ng negosyo</label>
           <div class="d-flex flex-wrap gap-1">
@@ -1004,6 +1021,7 @@ onUnmounted(() => clearInterval(onlineTimer));
         <div class="col-6"><label class="form-label mb-0">May-ari</label><input v-model="nf.ownerName" class="form-control form-control-sm" /></div>
         <div class="col-6"><label class="form-label mb-0">Contact</label><input v-model="nf.contactNumber" class="form-control form-control-sm" /></div>
         <div class="col-12"><label class="form-label mb-0">Address</label><input v-model="nf.address" class="form-control form-control-sm" /></div>
+        <div class="col-12"><label class="form-label mb-0">Messenger ID / Name <span class="text-muted">(optional)</span></label><input v-model="nf.messengerId" class="form-control form-control-sm" placeholder="pangalan, username o link ng Facebook" /></div>
         <div class="col-6"><label class="form-label fw-semibold mb-0">Admin username *</label><input v-model="nf.username" autocapitalize="none" class="form-control form-control-sm" /></div>
         <div class="col-6"><label class="form-label fw-semibold mb-0">Admin password * (min. 8)</label><input v-model="nf.password" type="text" autocomplete="new-password" class="form-control form-control-sm" /></div>
       </div>

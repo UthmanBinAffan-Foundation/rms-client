@@ -58,7 +58,7 @@ onBeforeUnmount(stop);
 </script>
 
 <template>
-  <AppModal title="I-scan ang barcode" icon="bi-upc-scan" @close="stop(); emit('close')">
+  <AppModal title="I-scan ang barcode o QR code" icon="bi-upc-scan" @close="stop(); emit('close')">
     <div v-if="err" class="alert alert-warning small py-2 mb-0">{{ err }}</div>
     <template v-else>
       <div class="scan-box rounded-3 overflow-hidden bg-dark position-relative">
@@ -66,7 +66,7 @@ onBeforeUnmount(stop);
         <div class="scan-line"></div>
         <div v-if="starting" class="position-absolute top-50 start-50 translate-middle text-white small">Binubuksan ang camera…</div>
       </div>
-      <p class="small text-muted mt-2 mb-0">Itapat ang barcode sa gitna. Kusa itong babasahin.</p>
+      <p class="small text-muted mt-2 mb-0">Itapat ang barcode o QR code sa gitna. Kusa itong babasahin.</p>
     </template>
   </AppModal>
 </template>

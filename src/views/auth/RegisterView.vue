@@ -1,14 +1,46 @@
 <script setup>
-import { ref, reactive, watch } from "vue";
+import { ref, reactive, watch, computed, onMounted } from "vue";
 import api, { errMsg } from "../../services/api.js";
 import { BUSINESS_TYPES } from "../../utils/labels.js";
+import { normalizeMessengerId, messengerLink, pageMessageLink, suggestUsername, MESSENGER_HINT } from "../../utils/messenger.js";
 
 // Self-registration (✅ Phase 6a): PENDING hanggang i-approve ng SuperAdmin; walang auto-login.
-const form = reactive({ businessType: "", businessName: "", slug: "", ownerName: "", contactNumber: "", address: "", email: "", username: "", password: "", confirm: "" });
+const form = reactive({ businessType: "", businessName: "", slug: "", ownerName: "", contactNumber: "", address: "", messengerId: "", username: "", password: "", confirm: "" });
 const slugState = ref(null); // { available, reason }
 const error = ref("");
 const busy = ref(false);
-const done = ref(null);
+// Naaalala ang tagumpay (hal. bumalik mula sa Messenger o nag-reload) para hindi mag-register ulit
+const DONE_KEY = "register-done";
+const done = ref((() => { try { return JSON.parse(sessionStorage.getItem(DONE_KEY) || "null"); } catch { return null; } })());
+
+// Messenger ID: agarang feedback habang nagta-type
+const msgId = computed(() => normalizeMessengerId(form.messengerId));
+const msgOk = computed(() => !!msgId.value);
+const msgBad = computed(() => form.messengerId.trim().length > 2 && msgId.value === null);
+const msgLink = computed(() => messengerLink(msgId.value));
+
+// Username ng Admin: kusang mula sa Messenger ID / Name hanggang galawin ito ng user
+let touchedUser = false;
+watch(msgId, (id) => { if (!touchedUser && id) { const u = suggestUsername(id); if (u) form.username = u; } });
+function onUserInput() { touchedUser = true; }
+
+// Facebook Page ng RDT (sine-set ng SuperAdmin). Kapag wala, karaniwang "Mag-register" lang.
+const page = ref("");
+onMounted(async () => {
+  try { page.value = (await api.get("/auth/register-info")).data.messengerPage || ""; } catch { /* ok: walang Messenger step */ }
+});
+const messageText = (d) => [
+  "Hi RDT! Nag-register po ako.",
+  `Negosyo: ${d.businessName}`,
+  `Business ID: ${d.slug}`,
+  d.username ? `Username: ${d.username}` : "",
+  `Messenger: ${d.messengerId}`,
+].filter(Boolean).join("\n");
+const messageLink = (d) => pageMessageLink(d.page, { ref: `REG-${d.slug}`, text: messageText(d) });
+const copied = ref(false);
+async function copyMessage() {
+  try { await navigator.clipboard.writeText(messageText(done.value)); copied.value = true; } catch { copied.value = false; }
+}
 const showPw = ref(false);
 
 // Mungkahing Business ID mula sa pangalan ng negosyo
@@ -29,17 +61,34 @@ watch(() => form.slug, (v) => {
 
 async function submit() {
   error.value = "";
+  if (!msgOk.value) { error.value = MESSENGER_HINT; return; }
   if (form.password !== form.confirm) { error.value = "Hindi magkapareho ang password."; return; }
+  // Buksan ang bagong tab NGAYON (habang pindot pa), dahil hinaharangan ng browser ang
+  // popup na binuksan pagkatapos maghintay sa server. Kapag pumalya ang registration, isasara ito.
+  const win = page.value ? window.open("", "_blank") : null;
   busy.value = true;
   try {
     const { confirm, businessType, ...rest } = form;
     const body = { ...rest, enabledBusinessTypes: [businessType], primaryBusinessType: businessType };
-    done.value = (await api.post("/auth/register", body)).data;
+    const r = (await api.post("/auth/register", body)).data;
+    const d = { ...r, businessName: form.businessName.trim(), username: form.username.trim().toLowerCase(), messengerId: msgId.value, page: page.value };
+    done.value = d;
+    sessionStorage.setItem(DONE_KEY, JSON.stringify(d));
+    if (d.page) {
+      copyMessage(); // para i-paste kung hindi nakasulat na sa Messenger
+      if (win) win.location.href = messageLink(d);
+      else window.location.href = messageLink(d); // naharang ang popup: dito na lang buksan
+    }
   } catch (e) {
+    win?.close();
     error.value = errMsg(e, "Hindi ma-register.");
   } finally {
     busy.value = false;
   }
+}
+function newRegistration() {
+  sessionStorage.removeItem(DONE_KEY);
+  window.location.reload();
 }
 </script>
 
@@ -54,10 +103,22 @@ async function submit() {
         </div>
 
         <div v-if="done" class="card-body p-4 text-center">
-          <div class="mb-3" style="font-size: 2.5rem;">✅</div>
-          <p class="fw-semibold">{{ done.message }}</p>
+          <div class="mb-2" style="font-size: 2.5rem;">✅</div>
+          <p class="fw-semibold mb-1">{{ done.message }}</p>
           <p class="small text-muted">Business ID: <strong>{{ done.slug }}</strong> — gamitin ito sa pag-login kapag na-approve na.</p>
-          <router-link to="/login" class="btn btn-primary">Bumalik sa Login</router-link>
+
+          <div v-if="done.page" class="text-start border rounded-3 p-3 mb-3 bg-light">
+            <div class="fw-semibold small mb-1"><i class="bi bi-messenger text-primary me-1"></i>Huling hakbang: i-send ang mensahe sa Messenger</div>
+            <p class="small text-muted mb-2">Bumukas ang Messenger papunta sa RDT Systems. Pindutin ang <strong>Send</strong> para makilala namin kayo at ma-approve agad. Kung blangko ang mensahe, i-paste lang (naka-copy na).</p>
+            <pre class="small bg-white border rounded p-2 mb-2" style="white-space: pre-wrap;">{{ messageText(done) }}</pre>
+            <div class="d-flex flex-wrap gap-2">
+              <a :href="messageLink(done)" target="_blank" rel="noopener" class="btn btn-primary btn-sm"><i class="bi bi-messenger me-1"></i>Buksan ang Messenger</a>
+              <button type="button" class="btn btn-outline-secondary btn-sm" @click="copyMessage"><i class="bi me-1" :class="copied ? 'bi-check2' : 'bi-clipboard'"></i>{{ copied ? "Naka-copy" : "Kopyahin ang mensahe" }}</button>
+            </div>
+          </div>
+
+          <router-link to="/login" class="btn btn-outline-primary">Bumalik sa Login</router-link>
+          <div class="small mt-2"><button type="button" class="btn btn-link btn-sm p-0" @click="newRegistration">Mag-register ng ibang negosyo</button></div>
         </div>
 
         <form v-else class="card-body p-4" @submit.prevent="submit">
@@ -97,13 +158,23 @@ async function submit() {
               <input id="rAddr" v-model="form.address" type="text" maxlength="200" class="form-control form-control-sm" />
             </div>
             <div class="col-12">
-              <label class="form-label small fw-semibold" for="rEmail">Email</label>
-              <input id="rEmail" v-model="form.email" type="email" maxlength="120" class="form-control form-control-sm" />
+              <label class="form-label small fw-semibold" for="rMsg">Messenger ID / Name * <span class="text-muted fw-normal">(dito namin kayo kakausapin)</span></label>
+              <input id="rMsg" v-model="form.messengerId" type="text" maxlength="200" autocapitalize="words" autocomplete="name"
+                class="form-control form-control-sm" :class="{ 'is-invalid': msgBad, 'is-valid': msgOk }" placeholder="hal. Juan Dela Cruz o juan.delacruz" required aria-describedby="rMsgHelp" />
+              <div id="rMsgHelp" class="form-text">
+                <template v-if="msgOk">
+                  <i class="bi bi-check-circle text-success"></i> {{ msgId }}
+                  <template v-if="msgLink"> · <a :href="msgLink" target="_blank" rel="noopener">Tingnan kung kayo ito</a></template>
+                </template>
+                <span v-else-if="msgBad" class="text-danger">Pangalan (letra lang) o username/link ng Facebook ang ilagay. Hindi puwede ang email o numero ng telepono.</span>
+                <template v-else>Ang pangalan ninyo sa Messenger, gaya ng nakikita ng iba. Kung alam ninyo, puwede rin ang username o link ng Facebook profile.</template>
+              </div>
             </div>
             <div class="col-12"><hr class="my-1"><small class="text-muted">Admin account ng negosyo</small></div>
             <div class="col-12">
               <label class="form-label small fw-semibold" for="rUser">Username *</label>
-              <input id="rUser" v-model="form.username" type="text" maxlength="40" autocapitalize="none" autocomplete="username" class="form-control form-control-sm" required />
+              <input id="rUser" v-model="form.username" type="text" maxlength="40" autocapitalize="none" autocomplete="username" class="form-control form-control-sm" required @input="onUserInput" />
+              <div class="form-text">Kusang galing sa Messenger ID / Name. Puwedeng palitan (maliliit na letra, numero, . _ -).</div>
             </div>
             <div class="col-sm-6">
               <label class="form-label small fw-semibold" for="rPw">Password * (min. 8)</label>
@@ -118,9 +189,12 @@ async function submit() {
             </div>
           </div>
           <button type="submit" class="btn btn-primary w-100 fw-semibold mt-3"
-            :disabled="busy || !form.businessType || form.password.length < 8 || (slugState && !slugState.available)">
-            <span v-if="busy" class="spinner-border spinner-border-sm me-2"></span>Mag-register
+            :disabled="busy || !form.businessType || !msgOk || form.password.length < 8 || (slugState && !slugState.available)">
+            <span v-if="busy" class="spinner-border spinner-border-sm me-2"></span>
+            <template v-if="page"><i class="bi bi-messenger me-1"></i>Mag-register at i-message kami sa Messenger</template>
+            <template v-else>Mag-register</template>
           </button>
+          <div v-if="page" class="form-text text-center">Bubukas ang Messenger para ma-send ninyo ang registration sa RDT Systems.</div>
           <div class="text-center small mt-3">May account na? <router-link to="/login" class="fw-semibold">Mag-login</router-link></div>
         </form>
       </div>

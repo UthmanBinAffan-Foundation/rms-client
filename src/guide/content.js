@@ -94,7 +94,7 @@ export const GUIDE = {
       "Iba pang detalye: SKU, brand, base unit (dito binibilang ang stock), at mas malaking unit.",
       "Units at presyo: magdagdag ng mas malaking unit (sako, case, tali), ang laman nito, presyo at barcode.",
       "Reorder point: kapag umabot dito ang stock, lalabas sa Mababang stock.",
-      "Import CSV: maraming produkto nang sabay, galing sa Excel. Tingnan ang gabay na \"Pag-import mula sa Excel\".",
+      "Import (Excel o CSV): maraming produkto nang sabay, diretso mula sa Excel file. Tingnan ang gabay na \"Pag-import mula sa Excel\".",
       "Variants (kung naka-ON): pindutin ang icon na diagram sa produkto para gumawa ng size/kulay/flavor. Bawat variant ay may sariling stock, presyo at barcode.",
       "May expiry (kung naka-ON ang Expiry tracking): hihingin ang lot at expiry date sa pag-receive.",
     ],
@@ -108,14 +108,13 @@ export const GUIDE = {
   },
   "import-excel": {
     title: "Pag-import mula sa Excel", roles: "admin",
-    intro: "Maglagay ng maraming produkto nang sabay gamit ang Excel (o Google Sheets). Hanggang 500 na produkto bawat import.",
+    intro: "Maglagay ng maraming produkto nang sabay gamit ang Excel (o Google Sheets). Diretso ang Excel file (.xlsx), hindi na kailangang gawing CSV. Hanggang 500 na produkto bawat import.",
     steps: [
-      "Sa Products & Pricing → Import CSV, pindutin ang \"I-download ang template\". Buksan ito sa Excel.",
-      "Bago mag-type, i-highlight ang buong column ng barcode → right-click → Format Cells → Text. Kung hindi, gagawin ng Excel na 4.80123E+12 ang barcode at masisira ito.",
-      "Huwag baguhin ang unang row (mga pangalan ng column). Isang produkto bawat row, simula sa row 2.",
+      "Sa Products & Pricing → Import, pindutin ang \"I-download ang template (Excel)\". Buksan ito sa Excel. Naka-Text na ang column ng barcode at SKU, kaya hindi masisira ang mahabang barcode o ang 0 sa unahan.",
+      "Huwag baguhin ang unang row (mga pangalan ng column). Isang produkto bawat row, simula sa row 2. Ang UNANG sheet lang ang babasahin.",
       "Kailangan lang ang name at price. Puwedeng blangko ang iba (tingnan ang listahan ng column sa ibaba).",
-      "I-save: File → Save As → CSV UTF-8 (Comma delimited) (*.csv). Kung wala ito sa Excel mo, CSV (Comma delimited) ang piliin. Sa Google Sheets: File → Download → CSV.",
-      "Bumalik sa Import CSV, piliin ang file, at tingnan kung tama ang bilang ng linya.",
+      "I-save gaya ng dati (Ctrl+S) bilang .xlsx. Sa Google Sheets: File → Download → Microsoft Excel (.xlsx). Kung lumang .xls, i-Save As muna bilang \"Excel Workbook (.xlsx)\".",
+      "Bumalik sa Import, piliin ang Excel file, at tingnan kung tama ang bilang ng linya. Puwede ring kopyahin ang mga cell sa Excel at i-paste sa kahon.",
       "Pindutin ang I-import. Lalabas kung ilan ang nagawa, at ang dahilan kung may linyang hindi pumasok (hal. dobleng barcode). Ayusin ang mga iyon at i-import ulit ang mga linyang iyon lang.",
     ],
     columns: [
@@ -233,35 +232,21 @@ export const FAQ = [
 
 // Mga hakbang ng Setup Wizard (ang "done" ay galing sa /api/setup)
 export const SETUP_STEPS = {
-  profile: { title: "Profile ng negosyo", icon: "bi-shop", desc: "Pangalan, may-ari, address at contact. Lalabas ito sa resibo.", inline: "profile" },
   business: { title: "Uri ng negosyo at features", icon: "bi-grid", desc: "Ang uri ng negosyo mo ang magse-set ng default na features (sako/kg, barcode, utang…).", inline: "business" },
   payments: { title: "Bayad at patakaran sa POS", icon: "bi-credit-card", desc: "Paraan ng bayad, max discount ng cashier nang walang PIN, at patakaran kapag lampas sa credit limit.", inline: "payments" },
   pin: { title: "Admin PIN", icon: "bi-shield-lock", desc: "4–6 na numero na ilalagay mo sa POS para i-approve ang void, refund, malaking discount at utang na lampas sa limit.", inline: "pin" },
   branch: { title: "Branch at resibo", icon: "bi-receipt", desc: "Address ng tindahan at itsura ng resibo (58mm o 80mm, footer). Magdagdag ng branch sa Branches page kung marami.", inline: "branch" },
   cashier: { title: "Cashier account", icon: "bi-person-badge", desc: "Isang account kada cashier, naka-assign sa branch. Laktawan kung ikaw lang ang magbebenta.", inline: "cashier" },
   products: {
-    title: "Mga produkto at presyo", icon: "bi-tags", desc: "Ilagay ang mga paninda. Puwedeng isa-isa dito, o maramihan sa Import CSV.", inline: "product", route: "/products", cta: "Buksan ang Products",
+    title: "Mga produkto at stock", icon: "bi-tags", inline: "products", route: "/products", cta: "Buksan ang Products (Import Excel)",
+    desc: "Ilagay ang mga paninda sa iisang form: litrato, pangalan, barcode, presyo, puhunan at stock ngayon. Tapos kapag may kahit isang produkto na may stock.",
     byType: {
-      BIGASAN: "Bigas: kg ang base unit, may 'sako' (50 o 25 kg).",
-      SARI_SARI: "Sari-sari: piraso o sachet ang base, may case, tali o pack.",
-      MINI_GROCERY: "Grocery: piraso ang base, may barcode ang bawat item.",
-      GENERAL_MERCHANDISE: "General merchandise: piraso, box o dosena, na may SKU.",
+      BIGASAN: "Bigas: pindutin ang 'Magdagdag ng bigas' para kg ang base (may fraction) at may sako (50 kg).",
+      SARI_SARI: "Sari-sari: piraso o sachet ang base; idagdag ang case, tali o pack sa 'Iba pang detalye'.",
+      MINI_GROCERY: "Grocery: i-scan ang barcode ng bawat item gamit ang camera o scanner.",
+      GENERAL_MERCHANDISE: "General merchandise: piraso, box o dosena; ang SKU ay nasa 'Iba pang detalye'.",
       OTHER_RETAIL: "Piraso ang karaniwang base unit.",
     },
   },
-  rice: { title: "Bigas: kilo at sako", icon: "bi-basket", desc: "Kahit isang bigas na kg ang base (may fraction) at may unit na sako. Dito nanggagaling ang sako ↔ kg sa POS at stock.", inline: "product", preset: "BIGASAN", route: "/products", cta: "Buksan ang Products" },
-  barcodes: { title: "Barcodes", icon: "bi-upc-scan", desc: "Ilagay ang barcode sa mga produkto (at sa case) para scan na lang sa POS.", route: "/products", cta: "Buksan ang Products" },
-  stock: { title: "Opening stock", icon: "bi-box-seam", desc: "Ang laman ng tindahan ngayon at ang puhunan kada unit. Ito ang simula ng bilang at ng tubo.", inline: "stock", route: "/inventory", cta: "Buksan ang Inventory" },
-  suppliers: { title: "Suppliers", icon: "bi-truck", desc: "Mga pinagbibilhan mo, para sa Purchasing at pagtanggap ng delivery.", route: "/purchasing", cta: "Buksan ang Purchasing" },
   customers: { title: "Mga suki na may utang", icon: "bi-person-lines-fill", desc: "Ilagay ang mga customer na pinapautang at ang kanilang credit limit. Ang lumang utang ay sa Adjustment → Dagdag.", route: "/customers", cta: "Buksan ang Customers" },
-  firstSale: { title: "Unang benta", icon: "bi-cart-check", desc: "Buksan ang shift sa POS, magbenta, at isara ang shift sa dulo ng araw.", route: "/pos", cta: "Buksan ang POS" },
-};
-
-// Preset ng mabilis na produkto ayon sa uri ng negosyo
-export const PRODUCT_PRESETS = {
-  BIGASAN: { label: "Bigas", base: { code: "kg", label: "Kilo" }, allowFraction: true, big: { code: "sako", label: "Sako (50 kg)", factor: 50 }, category: "Bigas", rice: true },
-  SARI_SARI: { label: "Sari-sari item", base: { code: "pc", label: "Piraso" }, big: { code: "case", label: "Case", factor: 24 }, category: "Snacks" },
-  MINI_GROCERY: { label: "Grocery item", base: { code: "pc", label: "Piraso" }, big: { code: "case", label: "Case", factor: 24 }, category: "Delata" },
-  GENERAL_MERCHANDISE: { label: "Merchandise", base: { code: "pc", label: "Piraso" }, big: { code: "box", label: "Box", factor: 12 }, category: "Gamit sa Bahay" },
-  OTHER_RETAIL: { label: "Produkto", base: { code: "pc", label: "Piraso" }, big: null, category: "Pangkalahatan" },
 };

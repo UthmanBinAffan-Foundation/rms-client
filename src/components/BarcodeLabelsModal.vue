@@ -3,13 +3,16 @@ import { ref, reactive, computed } from "vue";
 import AppModal from "./AppModal.vue";
 import ProductPicker from "./ProductPicker.vue";
 import { barcodeSvg } from "../utils/barcode.js";
+import { qrSvg } from "../utils/qrcode.js";
+import { useAuthStore } from "../stores/auth.js";
 import { printElement } from "../utils/print.js";
 import { pesoC } from "../utils/qty.js";
 
 // ============================================================================
-// Pag-print ng barcode label (Products & Pricing). Isang hilera = isang barcode
-// (base unit o mas malaking unit), may bilang ng kopya. Sticker sa A4 o
-// label printer (isang label kada "pahina").
+// Pag-print ng label (Products & Pricing). Isang hilera = isang code (base unit o
+// mas malaking unit), may bilang ng kopya. Barcode (pahaba) o QR code (parisukat):
+// iisa ang laman, kaya pareho silang nababasa sa POS. Sticker sa A4 o label
+// printer (isang label kada "pahina").
 // ============================================================================
 const props = defineProps({ products: { type: Array, default: () => [] } });
 const emit = defineEmits(["close"]);
@@ -20,8 +23,10 @@ const LAYOUTS = {
   T40X30: { label: "Label printer: 40 × 30 mm", page: "40mm 30mm", w: 40, h: 30, cols: 1, perPage: 1 },
   T50X25: { label: "Label printer: 50 × 25 mm", page: "50mm 25mm", w: 50, h: 25, cols: 1, perPage: 1 },
 };
+const auth = useAuthStore();
 const opts = reactive({
   layout: localStorage.getItem("label-layout") || "A4_3X10",
+  codeType: auth.settings.codeType === "QR" ? "QR" : "BARCODE", // default mula sa Settings
   showName: true,
   showPrice: true,
 });
@@ -51,14 +56,18 @@ const L = computed(() => LAYOUTS[opts.layout]);
 const MAX_LABELS = 600;
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const isQr = computed(() => opts.codeType === "QR");
+const codeSvg = (code) => (isQr.value ? qrSvg(code) : barcodeSvg(code, { height: 40 }));
 function labelHtml(r) {
-  const bc = barcodeSvg(r.code, { height: 40 });
+  const bc = codeSvg(r.code);
   if (!bc) return "";
   const name = opts.showName ? `<div class="bl-name">${esc(r.name)}${r.unit ? ` <span class="bl-unit">(${esc(r.unit)})</span>` : ""}</div>` : "";
   const price = opts.showPrice ? `<div class="bl-price">${esc(pesoC(r.priceC))}</div>` : "";
+  // QR: parisukat sa kaliwa, pangalan/code/presyo sa kanan
+  if (isQr.value) return `<div class="bl-label bl-qr"><div class="bl-qrbox">${bc.svg}</div><div class="bl-side">${name}<div class="bl-text">${esc(bc.text)}</div>${price}</div></div>`;
   return `<div class="bl-label">${name}<div class="bl-bars">${bc.svg}</div><div class="bl-text">${esc(bc.text)}</div>${price}</div>`;
 }
-const badCodes = computed(() => rows.value.filter((r) => !barcodeSvg(r.code)).map((r) => r.code));
+const badCodes = computed(() => rows.value.filter((r) => !codeSvg(r.code)).map((r) => r.code));
 
 // Buong HTML (may sariling <style>) — iisa para sa preview at sa print
 function sheetHtml(limit = Infinity) {
@@ -79,7 +88,12 @@ function sheetHtml(limit = Infinity) {
     .bl-bars { width: 100%; height: ${Math.max(8, l.h * 0.38).toFixed(1)}mm; margin-top: 0.6mm; }
     .bl-bars svg { width: 100%; height: 100%; display: block; }
     .bl-text { font-size: 7pt; letter-spacing: 0.5px; line-height: 1.1; }
-    .bl-price { font-size: ${l.h < 28 ? 9 : 10.5}pt; font-weight: 700; line-height: 1.1; }`;
+    .bl-price { font-size: ${l.h < 28 ? 9 : 10.5}pt; font-weight: 700; line-height: 1.1; }
+    .bl-label.bl-qr { flex-direction: row; justify-content: flex-start; gap: 1.5mm; padding: 1.5mm 2mm; text-align: left; }
+    .bl-qrbox { flex: 0 0 ${(l.h - 3).toFixed(1)}mm; width: ${(l.h - 3).toFixed(1)}mm; height: ${(l.h - 3).toFixed(1)}mm; }
+    .bl-qrbox svg { width: 100%; height: 100%; display: block; }
+    .bl-side { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 0.6mm; }
+    .bl-qr .bl-text { font-size: 6pt; word-break: break-all; }`;
   const pages = [];
   for (let i = 0; i < labels.length; i += l.perPage) pages.push(`<div class="bl-page">${labels.slice(i, i + l.perPage).join("")}</div>`);
   return `<div class="bl-sheet"><style>${css}</style>${pages.join("")}</div>`;
@@ -89,7 +103,7 @@ const previewHtml = computed(() => sheetHtml(L.value.perPage > 1 ? L.value.perPa
 const err = ref("");
 function print() {
   err.value = "";
-  if (!total.value) { err.value = "Walang label na ipi-print. Lagyan ng bilang ang kahit isang barcode."; return; }
+  if (!total.value) { err.value = "Walang label na ipi-print. Lagyan ng bilang ang kahit isang code."; return; }
   if (total.value > MAX_LABELS) { err.value = `Hanggang ${MAX_LABELS} na label bawat print.`; return; }
   localStorage.setItem("label-layout", opts.layout);
   const el = document.createElement("div");
@@ -99,7 +113,7 @@ function print() {
 </script>
 
 <template>
-  <AppModal title="Barcode labels" icon="bi-upc" size="modal-xl" @close="emit('close')">
+  <AppModal title="Barcode / QR labels" icon="bi-upc" size="modal-xl" @close="emit('close')">
     <div class="row g-3">
       <div class="col-lg-6">
         <ProductPicker placeholder="Idagdag ang produkto (pangalan o barcode)…" scan @select="(p) => addProduct(p)" />
@@ -109,7 +123,7 @@ function print() {
         </div>
         <div class="table-responsive mt-2" style="max-height: 46vh;">
           <table class="table table-sm align-middle mb-0">
-            <thead class="small text-muted"><tr><th>Produkto</th><th>Barcode</th><th style="width: 90px;">Kopya</th><th></th></tr></thead>
+            <thead class="small text-muted"><tr><th>Produkto</th><th>Code</th><th style="width: 90px;">Kopya</th><th></th></tr></thead>
             <tbody>
               <tr v-if="!rows.length"><td colspan="4" class="text-center text-muted small py-4">Maghanap o mag-scan ng produkto sa itaas.</td></tr>
               <tr v-for="(r, i) in rows" :key="r.key">
@@ -121,10 +135,16 @@ function print() {
             </tbody>
           </table>
         </div>
-        <div v-if="badCodes.length" class="small text-danger mt-1">Hindi maiprint ang barcode na ito: {{ badCodes.join(", ") }}</div>
+        <div v-if="badCodes.length" class="small text-danger mt-1">Hindi maiprint ang {{ isQr ? "QR code" : "barcode" }} na ito: {{ badCodes.join(", ") }}</div>
       </div>
 
       <div class="col-lg-6">
+        <div class="small fw-semibold mb-1">Uri ng code</div>
+        <div class="btn-group btn-group-sm mb-2" role="group" aria-label="Uri ng code">
+          <button type="button" class="btn" :class="!isQr ? 'btn-primary' : 'btn-outline-secondary'" :aria-pressed="!isQr" @click="opts.codeType = 'BARCODE'"><i class="bi bi-upc me-1"></i>Barcode</button>
+          <button type="button" class="btn" :class="isQr ? 'btn-primary' : 'btn-outline-secondary'" :aria-pressed="isQr" @click="opts.codeType = 'QR'"><i class="bi bi-qr-code me-1"></i>QR code</button>
+        </div>
+        <div v-if="isQr" class="small text-muted mb-2">Ang QR ay nababasa ng camera ng phone o ng 2D scanner. Kung laser scanner ang gamit sa POS, Barcode ang piliin.</div>
         <label class="form-label small fw-semibold" for="blLayout">Papel</label>
         <select id="blLayout" v-model="opts.layout" class="form-select form-select-sm">
           <option v-for="(l, k) in LAYOUTS" :key="k" :value="k">{{ l.label }}</option>

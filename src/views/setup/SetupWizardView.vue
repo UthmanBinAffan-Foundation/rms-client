@@ -4,7 +4,11 @@ import { useRouter } from "vue-router";
 import api, { errMsg } from "../../services/api.js";
 import { useAuthStore } from "../../stores/auth.js";
 import { useSetupStore } from "../../stores/setup.js";
-import { SETUP_STEPS, PRODUCT_PRESETS } from "../../guide/content.js";
+import { SETUP_STEPS } from "../../guide/content.js";
+import ProductFormModal from "../../components/ProductFormModal.vue";
+import { pesoC } from "../../utils/qty.js";
+import { imageUrl, showImage, markBroken } from "../../utils/productImage.js";
+import { iconFor } from "../../utils/productIcons.js";
 import { BUSINESS_TYPES, FEATURE_LABELS, PAYMENT_LABELS, businessTypeLabel } from "../../utils/labels.js";
 
 // ============================================================================
@@ -55,7 +59,6 @@ watch(current, () => loadStepData());
 
 // ---------------------------------------------------------------- step data
 const opts = ref({ paymentMethods: [] });
-const profile = reactive({ businessName: "", ownerName: "", address: "", contactNumber: "", email: "" });
 const biz = reactive({ enabledBusinessTypes: [], primaryBusinessType: "", features: {} });
 const pos = reactive({ enabledPaymentMethods: [], cashierMaxDiscountPct: 0, creditLimitPolicy: "BLOCK" });
 const pin = reactive({ pin: "", currentPassword: "" });
@@ -67,14 +70,16 @@ const cashier = reactive({ username: "", fullName: "", password: "", branch: "" 
 const branches = ref([]);
 const categories = ref([]);
 const products = ref([]);
-const prod = reactive({ preset: "", name: "", category: "", price: "", riceVariety: "", barcode: "", useBig: true, bigCode: "", bigLabel: "", bigFactor: "", bigPrice: "", reorder: "" });
-const stock = reactive({ product: "", qty: "", unit: "", unitCost: "" });
-const stockProduct = computed(() => products.value.find((p) => p._id === stock.product));
+const productsTotal = ref(0);
+// Form ng produkto (pareho sa Products page): null = sarado; { preset } = bukas
+const prodModal = ref(null);
+const hasRice = computed(() => types.value.includes("BIGASAN"));
+const catName = (id) => categories.value.find((c) => c._id === id)?.name || "";
+const basePrice = (p) => p.units?.find((u) => u.code === p.baseUnit?.code)?.priceC || 0;
 
 async function loadSettings() {
   const { data } = await api.get("/settings");
   opts.value = data.options;
-  Object.assign(profile, { businessName: data.tenant.businessName || "", ownerName: data.tenant.ownerName || "", address: data.tenant.address || "", contactNumber: data.tenant.contactNumber || "", email: data.tenant.email || "" });
   Object.assign(biz, { enabledBusinessTypes: [...data.tenant.enabledBusinessTypes], primaryBusinessType: data.tenant.primaryBusinessType, features: { ...data.settings.features } });
   Object.assign(pos, { enabledPaymentMethods: [...data.settings.enabledPaymentMethods], cashierMaxDiscountPct: data.settings.cashierMaxDiscountPct, creditLimitPolicy: data.settings.creditLimitPolicy });
 }
@@ -84,43 +89,35 @@ async function loadBranches() {
   if (b) Object.assign(branch, { id: b._id, name: b.name, address: b.address || "", contactNumber: b.contactNumber || "", receiptWidth: b.receiptWidth || 58, receiptFooter: b.receiptFooter || "" });
   if (!cashier.branch && b) cashier.branch = b._id;
 }
-function applyPreset(key) {
-  const p = PRODUCT_PRESETS[key] || PRODUCT_PRESETS.OTHER_RETAIL;
-  prod.preset = key;
-  prod.useBig = !!p.big;
-  prod.bigCode = p.big?.code || "";
-  prod.bigLabel = p.big?.label || "";
-  prod.bigFactor = p.big?.factor || "";
-  const cat = categories.value.find((c) => c.name.toLowerCase() === p.category.toLowerCase());
-  prod.category = cat?._id || "";
-}
 async function loadProductsData() {
-  const [c, p] = await Promise.all([api.get("/categories"), api.get("/products", { params: { limit: 200 } })]);
+  const [c, p] = await Promise.all([api.get("/categories", { params: { all: 1 } }), api.get("/products", { params: { limit: 8, status: "active", sort: "new" } })]);
   categories.value = c.data;
   products.value = p.data.rows;
-  if (!stock.product && products.value[0]) pickStockProduct(products.value[0]._id);
+  productsTotal.value = p.data.total;
 }
-function pickStockProduct(id) {
-  stock.product = id;
-  const p = products.value.find((x) => x._id === id);
-  stock.unit = p?.units?.at(-1)?.code || p?.baseUnit?.code || "";
+async function onProductSaved({ name, withStock, problem }) {
+  prodModal.value = null;
+  await refresh();
+  await loadProductsData();
+  error.value = problem || "";
+  msg.value = problem ? "" : withStock
+    ? `Naidagdag ang "${name}" kasama ang stock. Puwede pang magdagdag, o tumuloy sa susunod.`
+    : step.value?.done
+      ? `Naidagdag ang "${name}" (walang stock). Puwedeng ilagay ang stock mamaya sa Inventory → Opening.`
+      : `Naidagdag ang "${name}". Para matapos ang hakbang, kailangan ng kahit isang produkto na may stock ngayon.`;
 }
 async function loadStepData() {
   const k = step.value?.inline;
   try {
-    if (["profile", "business", "payments"].includes(k)) await loadSettings();
+    if (["business", "payments"].includes(k)) await loadSettings();
     if (k === "branch" || k === "cashier") await loadBranches();
-    if (k === "product" || k === "stock") {
-      await loadProductsData();
-      if (k === "product") applyPreset(step.value.preset || (types.value.includes(prod.preset) ? prod.preset : setup.status?.primaryBusinessType || types.value[0]));
-    }
+    if (k === "products") await loadProductsData();
   } catch (e) {
     error.value = errMsg(e);
   }
 }
 
 // ---------------------------------------------------------------- savers
-const saveProfile = () => run(() => api.patch("/settings", { profile }), "Na-save ang profile.");
 async function defaultFeatures() {
   const { data } = await api.get("/settings/feature-defaults", { params: { types: biz.enabledBusinessTypes.join(",") } });
   biz.features = { ...data };
@@ -150,21 +147,6 @@ const saveCashier = () => run(async () => {
   Object.assign(cashier, { username: "", fullName: "", password: "" });
   showCashPw.value = false;
 }, "Nagawa ang cashier account. Puwede pang magdagdag.", { advance: false });
-const saveProduct = () => run(async () => {
-  const p = PRODUCT_PRESETS[prod.preset] || PRODUCT_PRESETS.OTHER_RETAIL;
-  const units = [{ code: p.base.code, label: p.base.label, price: prod.price, barcode: prod.barcode || undefined }];
-  if (prod.useBig && prod.bigCode) units.push({ code: prod.bigCode, label: prod.bigLabel || prod.bigCode, factor: prod.bigFactor, price: prod.bigPrice || 0 });
-  await api.post("/products", {
-    name: prod.name, category: prod.category || undefined, baseUnit: p.base, allowFraction: !!p.allowFraction && features.value.fractionalQuantity !== false,
-    riceVariety: p.rice ? prod.riceVariety || prod.name : undefined, reorderPoint: prod.reorder || undefined, units,
-  });
-  Object.assign(prod, { name: "", price: "", riceVariety: "", barcode: "", bigPrice: "", reorder: "" });
-}, "Naidagdag ang produkto. Puwede pang magdagdag, o tumuloy sa susunod.", { advance: false });
-const saveStock = () => run(async () => {
-  await api.post("/inventory/opening", { product: stock.product, qty: stock.qty, unit: stock.unit, unitCost: stock.unitCost });
-  Object.assign(stock, { qty: "", unitCost: "" });
-}, "Naitala ang opening stock. Ulitin para sa iba pang produkto.", { advance: false });
-
 const skip = (s) => run(() => setup.skip(s.key, !s.skipped), s.skipped ? "Ibinalik ang hakbang." : "Nilaktawan muna.");
 const goto = (s) => router.push({ path: s.route, query: { from: "setup" } });
 async function finish() {
@@ -242,7 +224,7 @@ onMounted(async () => {
               </h6>
               <p class="small text-muted mb-0">{{ step.desc }}</p>
               <ul v-if="typeHints.length" class="small mb-0 mt-1 ps-3"><li v-for="h in typeHints" :key="h">{{ h }}</li></ul>
-              <div v-if="step.count !== undefined && step.count > 0" class="small mt-1"><i class="bi bi-info-circle me-1"></i>Mayroon na: <strong>{{ step.count }}</strong></div>
+              <div v-if="step.count !== undefined && step.count > 0 && step.inline !== 'products'" class="small mt-1"><i class="bi bi-info-circle me-1"></i>Mayroon na: <strong>{{ step.count }}</strong></div>
             </div>
           </div>
 
@@ -250,17 +232,7 @@ onMounted(async () => {
           <div v-if="error" class="alert alert-danger small py-2">{{ error }}</div>
 
           <!-- PROFILE -->
-          <form v-if="step.inline === 'profile'" class="row g-2" @submit.prevent="saveProfile">
-            <div class="col-md-6"><label class="form-label small fw-semibold" for="wBiz">Pangalan ng negosyo *</label><input id="wBiz" v-model.trim="profile.businessName" class="form-control form-control-sm" required /></div>
-            <div class="col-md-6"><label class="form-label small fw-semibold" for="wOwner">May-ari</label><input id="wOwner" v-model.trim="profile.ownerName" class="form-control form-control-sm" /></div>
-            <div class="col-12"><label class="form-label small fw-semibold" for="wAddr">Address *</label><input id="wAddr" v-model.trim="profile.address" class="form-control form-control-sm" placeholder="Kalye, barangay, lungsod" required /></div>
-            <div class="col-md-6"><label class="form-label small fw-semibold" for="wContact">Contact number *</label><input id="wContact" v-model.trim="profile.contactNumber" class="form-control form-control-sm" required /></div>
-            <div class="col-md-6"><label class="form-label small fw-semibold" for="wEmail">Email</label><input id="wEmail" v-model.trim="profile.email" type="email" class="form-control form-control-sm" /></div>
-            <div class="col-12"><button class="btn btn-primary btn-sm" :disabled="busy">I-save at tumuloy</button></div>
-          </form>
-
-          <!-- BUSINESS TYPES + FEATURES -->
-          <form v-else-if="step.inline === 'business'" @submit.prevent="saveBusiness">
+          <form v-if="step.inline === 'business'" @submit.prevent="saveBusiness">
             <div class="small fw-semibold mb-1">Uri ng negosyo</div>
             <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
               <span v-for="bt in BUSINESS_TYPES.filter((b) => biz.enabledBusinessTypes.includes(b.key))" :key="bt.key" class="badge text-bg-primary fw-normal py-2 px-3"><i :class="['bi', bt.icon, 'me-1']"></i>{{ bt.label }}</span>
@@ -335,57 +307,27 @@ onMounted(async () => {
             <div class="col-12"><button class="btn btn-primary btn-sm" :disabled="busy">Gumawa ng cashier</button></div>
           </form>
 
-          <!-- MABILIS NA PRODUKTO (preset ayon sa uri ng negosyo) -->
-          <form v-else-if="step.inline === 'product'" class="row g-2" @submit.prevent="saveProduct">
-            <div class="col-12">
-              <div class="small fw-semibold mb-1">Uri ng produkto</div>
-              <div class="btn-group btn-group-sm flex-wrap" role="group" aria-label="Preset ng produkto">
-                <button v-for="t in (step.preset ? [step.preset] : types)" :key="t" type="button" class="btn" :class="prod.preset === t ? 'btn-primary' : 'btn-outline-secondary'" @click="applyPreset(t)">{{ PRODUCT_PRESETS[t]?.label || businessTypeLabel(t) }}</button>
+          <!-- PRODUKTO AT STOCK: iisang form (pareho sa Products page) -->
+          <div v-else-if="step.inline === 'products'">
+            <div class="d-flex flex-wrap gap-2 mb-2">
+              <button type="button" class="btn btn-primary btn-sm" @click="prodModal = { preset: '' }"><i class="bi bi-plus-lg me-1"></i>Magdagdag ng produkto</button>
+              <button v-if="hasRice" type="button" class="btn btn-outline-primary btn-sm" @click="prodModal = { preset: 'rice' }"><i class="bi bi-basket me-1"></i>Magdagdag ng bigas <span class="fw-normal">(kg at sako)</span></button>
+            </div>
+            <div class="small text-muted mb-2">Sa iisang form: litrato, pangalan, barcode (scan o kusang gawa), presyo, puhunan at <strong>stock ngayon</strong>. Marami? Gamitin ang <strong>Import Excel/CSV</strong> sa Products page.</div>
+            <div v-if="productsTotal" class="border rounded-3 mb-2">
+              <div class="d-flex small px-2 py-1 border-bottom bg-light"><span class="fw-semibold">Mga produkto ({{ productsTotal }}) <span class="fw-normal text-muted">· pinakabago muna</span></span><span class="ms-auto" :class="step.stocked ? 'text-success' : 'text-warning-emphasis'">{{ step.stocked ? `${step.stocked} ang may stock` : "Wala pang may stock" }}</span></div>
+              <div v-for="p in products" :key="p._id" class="d-flex align-items-center gap-2 px-2 py-1 small border-bottom wiz-prod">
+                <img v-if="showImage(p)" :src="imageUrl(p.imageId)" alt="" class="wiz-thumb rounded border" loading="lazy" @error="markBroken(p)" />
+                <span v-else class="wiz-thumb d-inline-flex align-items-center justify-content-center" aria-hidden="true">{{ iconFor(p, catName(p.category)) || "•" }}</span>
+                <span class="text-truncate">{{ p.name }}</span>
+                <span class="ms-auto text-nowrap text-muted">{{ pesoC(basePrice(p)) }}/{{ p.baseUnit?.code }}</span>
               </div>
+              <div v-if="productsTotal > products.length" class="small text-muted px-2 py-1">at {{ productsTotal - products.length }} pa…</div>
             </div>
-            <div class="col-md-7"><label class="form-label small fw-semibold" for="wPName">Pangalan *</label><input id="wPName" v-model.trim="prod.name" class="form-control form-control-sm" :placeholder="PRODUCT_PRESETS[prod.preset]?.rice ? 'hal. Sinandomeng' : 'hal. Sardinas 155g'" required /></div>
-            <div class="col-md-5"><label class="form-label small fw-semibold" for="wPCat">Category</label>
-              <select id="wPCat" v-model="prod.category" class="form-select form-select-sm"><option value="">—</option><option v-for="c in categories" :key="c._id" :value="c._id">{{ c.name }}</option></select></div>
-            <div class="col-6 col-md-4"><label class="form-label small fw-semibold" for="wPPrice">Presyo kada {{ PRODUCT_PRESETS[prod.preset]?.base.label.toLowerCase() }} (₱) *</label><input id="wPPrice" v-model="prod.price" type="number" min="0" step="0.01" class="form-control form-control-sm" required /></div>
-            <div class="col-6 col-md-4">
-              <label class="form-label small fw-semibold" for="wPReorder">Reorder point <span class="fw-normal text-muted">(optional)</span></label>
-              <div class="input-group input-group-sm">
-                <input id="wPReorder" v-model="prod.reorder" type="number" min="0" :step="PRODUCT_PRESETS[prod.preset]?.allowFraction ? '0.001' : '1'" class="form-control" placeholder="hal. 10" aria-describedby="wPReorderHelp" />
-                <span class="input-group-text">{{ PRODUCT_PRESETS[prod.preset]?.base.label.toLowerCase() }}</span>
-              </div>
-              <div id="wPReorderHelp" class="form-text">Babala kapag ganito na lang ang natitirang stock. Blangko = walang babala.</div>
-            </div>
-            <div v-if="features.barcodeScanning" class="col-md-4"><label class="form-label small fw-semibold" for="wPBar">Barcode</label><input id="wPBar" v-model.trim="prod.barcode" class="form-control form-control-sm" /></div>
-            <div class="col-12">
-              <div class="form-check small"><input id="wPBig" v-model="prod.useBig" class="form-check-input" type="checkbox" /><label class="form-check-label" for="wPBig">May mas malaking unit (sako, case, box…)</label></div>
-            </div>
-            <template v-if="prod.useBig">
-              <div class="col-4 col-md-3"><label class="form-label small fw-semibold" for="wBCode">Code</label><input id="wBCode" v-model.trim="prod.bigCode" class="form-control form-control-sm" /></div>
-              <div class="col-8 col-md-3"><label class="form-label small fw-semibold" for="wBLabel">Label</label><input id="wBLabel" v-model.trim="prod.bigLabel" class="form-control form-control-sm" /></div>
-              <div class="col-6 col-md-3"><label class="form-label small fw-semibold" for="wBFactor">Laman ({{ PRODUCT_PRESETS[prod.preset]?.base.code }})</label><input id="wBFactor" v-model="prod.bigFactor" type="number" min="1" class="form-control form-control-sm" /></div>
-              <div class="col-6 col-md-3"><label class="form-label small fw-semibold" for="wBPrice">Presyo (₱)</label><input id="wBPrice" v-model="prod.bigPrice" type="number" min="0" step="0.01" class="form-control form-control-sm" /></div>
-            </template>
-            <div class="col-12 d-flex flex-wrap gap-2 align-items-center">
-              <button class="btn btn-primary btn-sm" :disabled="busy">Idagdag ang produkto</button>
-              <span class="small text-muted">{{ products.length }} produkto na</span>
+            <div class="d-flex">
               <button v-if="step.done" type="button" class="btn btn-outline-primary btn-sm ms-auto" @click="pick(firstOpen())">Susunod na hakbang <i class="bi bi-arrow-right"></i></button>
             </div>
-          </form>
-
-          <!-- OPENING STOCK -->
-          <form v-else-if="step.inline === 'stock'" class="row g-2" @submit.prevent="saveStock">
-            <div v-if="!products.length" class="col-12 small text-warning">Magdagdag muna ng produkto.</div>
-            <div class="col-md-6"><label class="form-label small fw-semibold" for="wSProd">Produkto *</label>
-              <select id="wSProd" :value="stock.product" class="form-select form-select-sm" @change="pickStockProduct($event.target.value)"><option v-for="p in products" :key="p._id" :value="p._id">{{ p.name }}</option></select></div>
-            <div class="col-6 col-md-2"><label class="form-label small fw-semibold" for="wSQty">Dami *</label><input id="wSQty" v-model="stock.qty" type="number" min="0" step="any" class="form-control form-control-sm" required /></div>
-            <div class="col-6 col-md-2"><label class="form-label small fw-semibold" for="wSUnit">Unit</label>
-              <select id="wSUnit" v-model="stock.unit" class="form-select form-select-sm"><option v-for="u in stockProduct?.units || []" :key="u.code" :value="u.code">{{ u.label || u.code }}</option></select></div>
-            <div class="col-md-2"><label class="form-label small fw-semibold" for="wSCost">Puhunan / unit (₱)</label><input id="wSCost" v-model="stock.unitCost" type="number" min="0" step="0.01" class="form-control form-control-sm" /></div>
-            <div class="col-12 d-flex flex-wrap gap-2">
-              <button class="btn btn-primary btn-sm" :disabled="busy || !products.length">Itala ang opening stock</button>
-              <button v-if="step.done" type="button" class="btn btn-outline-primary btn-sm ms-auto" @click="pick(firstOpen())">Susunod na hakbang <i class="bi bi-arrow-right"></i></button>
-            </div>
-          </form>
+          </div>
 
           <!-- Mga aksyon -->
           <div class="d-flex flex-wrap gap-2 mt-3 pt-3 border-top">
@@ -396,6 +338,7 @@ onMounted(async () => {
         </div></div>
       </div>
     </div>
+    <ProductFormModal v-if="prodModal" :categories="categories" :preset="prodModal.preset" @saved="onProductSaved" @close="prodModal = null" @category-added="(c) => categories.push(c)" />
   </div>
 </template>
 
@@ -409,5 +352,7 @@ onMounted(async () => {
 .step-chip .step-dot { width: 30px; height: 30px; color: var(--bs-secondary-color); background: var(--bs-body-bg); }
 .step-chip.on .step-dot { color: var(--bs-primary); box-shadow: 0 0 0 3px var(--bs-primary-bg-subtle); border-width: 2px; }
 .step-chip .step-dot.done { background: var(--bs-success); border-color: var(--bs-success); color: #fff; }
+.wiz-thumb { width: 28px; height: 28px; flex: 0 0 28px; object-fit: cover; font-size: 1.1rem; }
+.wiz-prod:last-child { border-bottom: 0 !important; }
 .step-icon { width: 44px; height: 44px; border-radius: 12px; background: var(--bs-primary-bg-subtle); color: var(--bs-primary); display: flex; align-items: center; justify-content: center; font-size: 1.3rem; flex-shrink: 0; }
 </style>

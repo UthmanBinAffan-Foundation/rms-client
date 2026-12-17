@@ -14,10 +14,10 @@ const busy = ref(false);
 const options = ref({ featureKeys: [], paymentMethods: [] });
 const limits = ref(null);
 const form = reactive({
-  profile: { businessName: "", ownerName: "", address: "", contactNumber: "", email: "" },
+  profile: { businessName: "", ownerName: "", address: "", contactNumber: "", messengerId: "" },
   enabledBusinessTypes: [], primaryBusinessType: "",
   features: {}, allowNegativeStock: false, enabledPaymentMethods: [],
-  cashierMaxDiscountPct: 0, creditLimitPolicy: "BLOCK", cashierCanPayout: false, expiryWarnDays: 30, posLayout: "SEARCH",
+  cashierMaxDiscountPct: 0, creditLimitPolicy: "BLOCK", cashierCanPayout: false, expiryWarnDays: 30, posLayout: "SEARCH", codeType: "BARCODE",
   printing: { method: "BROWSER", cashDrawer: false, drawerPin: 2 },
 });
 
@@ -32,7 +32,7 @@ async function load() {
     form.primaryBusinessType = data.tenant.primaryBusinessType || "";
     form.features = { ...data.settings.features };
     form.printing = { method: "BROWSER", cashDrawer: false, drawerPin: 2, ...(data.settings.printing || {}) };
-    for (const k of ["allowNegativeStock", "enabledPaymentMethods", "cashierMaxDiscountPct", "creditLimitPolicy", "cashierCanPayout", "expiryWarnDays", "posLayout"]) form[k] = data.settings[k] ?? form[k];
+    for (const k of ["allowNegativeStock", "enabledPaymentMethods", "cashierMaxDiscountPct", "creditLimitPolicy", "cashierCanPayout", "expiryWarnDays", "posLayout", "codeType"]) form[k] = data.settings[k] ?? form[k];
   } catch (e) {
     error.value = errMsg(e);
   } finally {
@@ -83,7 +83,7 @@ onMounted(load);
             <div class="col-md-6"><label class="form-label small" for="sBiz">Pangalan *</label><input id="sBiz" v-model="form.profile.businessName" class="form-control form-control-sm" maxlength="120" /></div>
             <div class="col-md-6"><label class="form-label small" for="sOwner">May-ari</label><input id="sOwner" v-model="form.profile.ownerName" class="form-control form-control-sm" maxlength="120" /></div>
             <div class="col-md-6"><label class="form-label small" for="sContact">Contact</label><input id="sContact" v-model="form.profile.contactNumber" class="form-control form-control-sm" maxlength="30" /></div>
-            <div class="col-md-6"><label class="form-label small" for="sEmail">Email</label><input id="sEmail" v-model="form.profile.email" type="email" class="form-control form-control-sm" maxlength="120" /></div>
+            <div class="col-md-6"><label class="form-label small" for="sMsg">Messenger ID / Name <span class="text-muted">(dito kayo kakausapin ng RDT)</span></label><input id="sMsg" v-model="form.profile.messengerId" type="text" maxlength="200" autocapitalize="words" class="form-control form-control-sm" placeholder="hal. Juan Dela Cruz o juan.delacruz" /></div>
             <div class="col-12"><label class="form-label small" for="sAddr">Address</label><input id="sAddr" v-model="form.profile.address" class="form-control form-control-sm" maxlength="200" /></div>
           </div>
           <div v-if="limits" class="small text-muted mt-2">
@@ -153,6 +153,14 @@ onMounted(load);
                 <option value="BUTTONS">Mga button ayon sa category (may icon)</option>
               </select>
               <div id="sPosLayoutHelp" class="form-text">Isa lang ang lalabas sa POS. Sa mga button: walang search box, pero gumagana pa rin ang barcode scanner. Ang icon ay puwedeng palitan o alisin sa Products.</div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small" for="sCodeType">Code ng produkto sa label</label>
+              <select id="sCodeType" v-model="form.codeType" class="form-select form-select-sm" aria-describedby="sCodeTypeHelp">
+                <option value="BARCODE">Barcode (pahabang guhit)</option>
+                <option value="QR">QR code (parisukat)</option>
+              </select>
+              <div id="sCodeTypeHelp" class="form-text">Iisa ang code ng produkto; ito lang ang itsura sa label. Ang QR ay nababasa ng camera ng phone o ng 2D scanner (hindi ng karaniwang laser scanner).</div>
             </div>
           </div>
           <div class="form-check form-switch mt-3">
