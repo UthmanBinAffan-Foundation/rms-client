@@ -22,6 +22,7 @@ const routes = [
       { path: "pos", name: "pos", component: () => import("../views/pos/PosView.vue"), meta: { menu: "pos" } },
       { path: "sales", name: "sales", component: () => import("../views/pos/SalesView.vue"), meta: { menu: "sales" } },
       { path: "shift", name: "shift", component: () => import("../views/pos/ShiftView.vue"), meta: { menu: "shift" } },
+      { path: "cash-count", name: "cash-count", component: () => import("../views/pos/CashCountView.vue"), meta: { menu: "cashCount" } },
       { path: "customers", name: "customers", component: () => import("../views/customers/CustomersView.vue"), meta: { menu: "customers" } },
       // Wala nang hiwalay na page: buksan ang utang history sa Customers page
       { path: "customers/:id", redirect: (to) => ({ path: "/customers", query: { c: to.params.id, view: "utang" } }) },

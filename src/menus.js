@@ -10,6 +10,7 @@ export const MAIN_MENUS = [
   { key: "pos", path: "/pos", icon: "bi-cart-check", label: "POS", perm: "sales.create" },
   { key: "sales", path: "/sales", icon: "bi-receipt-cutoff", label: "Sales Record", perm: "sales.read_own" },
   { key: "shift", path: "/shift", icon: "bi-cash-coin", label: "Cash Shift", perm: "cash.session.own" },
+  { key: "cashCount", path: "/cash-count", icon: "bi-calculator", label: "Cash Count", perm: "cash.session.own" },
   { key: "customers", path: "/customers", icon: "bi-person-lines-fill", label: "Customers / Utang", perm: "customers.read" },
   { key: "products", path: "/products", icon: "bi-tags", label: "Products & Pricing", perm: "products.manage" },
   { key: "inventory", path: "/inventory", icon: "bi-box-seam", label: "Inventory", perm: "inventory.adjust" },

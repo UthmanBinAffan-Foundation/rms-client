@@ -33,7 +33,7 @@ const ACTIONS = {
   USER_CREATED: "Bagong user", USER_UPDATED: "Binago ang user", USER_PASSWORD_RESET: "Reset ng password",
   BRANCH_CREATED: "Bagong branch", BRANCH_UPDATED: "Binago ang branch", CATEGORY_CREATED: "Bagong category", CATEGORY_UPDATED: "Binago ang category",
   SUPPLIER_CREATED: "Bagong supplier", SUPPLIER_UPDATED: "Binago ang supplier",
-  EXPENSE_CREATED: "Bagong gastos", EXPENSE_VOIDED: "Void ng gastos", CASH_SESSION_OPENED: "Bukas ng shift", CASH_SESSION_CLOSED: "Sara ng shift",
+  EXPENSE_CREATED: "Bagong gastos", EXPENSE_VOIDED: "Void ng gastos", CASH_SESSION_OPENED: "Bukas ng shift", CASH_SESSION_CLOSED: "Sara ng shift", CASH_COUNTED: "Bilang ng kaha",
 };
 
 const LABELS = {

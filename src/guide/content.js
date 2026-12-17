@@ -66,6 +66,17 @@ export const GUIDE = {
     ],
     tips: ["Isang bukas na shift lang kada tao.", "Admin: makikita mo ang lahat ng shift ng branch, bukas man o sarado."],
   },
+  cashCount: {
+    title: "Cash Count", roles: "all",
+    intro: "Bilangin ang aktwal na laman ng kaha ng bukas na shift at tingnan kung Tugma, Kulang o Sobra.",
+    steps: [
+      "Tingnan ang Panimulang pera (opening float ng shift).",
+      "Bilangin ang kaha: kada denomination (ilan ang ₱1,000, ₱500…) o kabuuan lang.",
+      "Ihambing sa Dapat na laman: panimula + cash na pumasok − cash na lumabas.",
+      "May kulang o sobra? Ilagay ang paliwanag, saka I-save ang bilang (bukas pa rin ang shift) o Isara ang shift gamit ang bilang.",
+    ],
+    tips: ["Puwedeng magbilang kahit kailan habang bukas ang shift, hal. sa palitan ng cashier.", "Pindutin ang I-refresh kung may bagong benta habang nagbibilang.", "Admin: puwedeng piliin ang shift ng ibang cashier sa branch."],
+  },
   customers: {
     title: "Customers / Utang", roles: "all",
     intro: "Listahan ng suki at ng kanilang utang.",
