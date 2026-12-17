@@ -89,7 +89,7 @@ export const GUIDE = {
       "Variants (kung naka-ON): pindutin ang icon na diagram sa produkto para gumawa ng size/kulay/flavor. Bawat variant ay may sariling stock, presyo at barcode.",
       "May expiry (kung naka-ON ang Expiry tracking): hihingin ang lot at expiry date sa pag-receive.",
     ],
-    tips: ["Bawal ang dobleng barcode.", "Archive (hindi delete) para manatili sa lumang benta at report."],
+    tips: ["Bawal ang dobleng barcode.", "Delete (🗑): tuluyang mabubura kung wala pang stock o benta; kung mayroon na, itatago (Archived) para manatili sa stock record at report."],
     byType: {
       BIGASAN: ["Base unit: kg, at i-check ang 'Pwedeng fraction'. Dagdag na unit: sako (laman 50 o 25).", "Ilagay ang Uri ng bigas (Sinandomeng, Dinorado…) para madaling hanapin.", "Wholesale: hal. ₱46/kg kapag 25 kg pataas."],
       SARI_SARI: ["Base unit: piraso, sachet o lata. Dagdag na unit: case, tali o pack, na may sariling presyo at barcode."],

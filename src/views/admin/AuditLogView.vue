@@ -21,7 +21,7 @@ const TYPES = [
 
 const ACTIONS = {
   PRODUCT_CREATED: "Bagong produkto", PRODUCT_UPDATED: "Binago ang produkto", PRODUCT_PRICE_CHANGED: "Binago ang presyo",
-  PRODUCT_ARCHIVED: "In-archive ang produkto", PRODUCT_RESTORED: "Ibinalik ang produkto", PRODUCTS_IMPORTED: "Import ng produkto",
+  PRODUCT_ARCHIVED: "In-archive ang produkto", PRODUCT_DELETED: "Na-delete ang produkto", PRODUCT_RESTORED: "Ibinalik ang produkto", PRODUCTS_IMPORTED: "Import ng produkto",
   PRODUCT_IMAGE_SET: "Litrato ng produkto", PRODUCT_IMAGE_REMOVED: "Tinanggal ang litrato", PRODUCT_VARIANTS_CREATED: "Bagong variants",
   SALE_VOIDED: "Void ng benta", SALE_REFUNDED: "Refund", SALE_EDITED: "Edit ng benta", SALE_DISCOUNT: "Discount sa benta",
   SALE_REPRINT: "Reprint ng resibo", SALE_CREDIT_OVER_LIMIT: "Utang na lampas sa limit", OFFLINE_SALE_FLAGGED: "Offline na benta (may flag)",

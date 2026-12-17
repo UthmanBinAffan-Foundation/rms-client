@@ -252,6 +252,28 @@ async function renameVariant(v) {
     vErr.value = errMsg(e);
   }
 }
+// ------------------------------------------------------------------ delete (maling input)
+const del = ref(null); // { p, busy, err }
+const delNotice = ref("");
+const openDelete = (p) => { delNotice.value = ""; del.value = { p, busy: false, err: "" }; };
+async function doDelete() {
+  const d = del.value;
+  d.busy = true;
+  d.err = "";
+  try {
+    const { data } = await api.delete(`/products/${d.p._id}`);
+    delNotice.value = data.deleted
+      ? `Na-delete ang ${d.p.name}.`
+      : `May ${data.usedIn?.length ? data.usedIn.join(", ") : "ibang variant"} na ang ${d.p.name}, kaya itinago na lang (Archived) para hindi masira ang mga record. Makikita sa filter na "Archived".`;
+    del.value = null;
+    await load();
+  } catch (e) {
+    d.err = errMsg(e);
+  } finally {
+    if (del.value) del.value.busy = false;
+  }
+}
+
 const basePrice = (p) => p.units.find((u) => u.code === p.baseUnit.code)?.priceC || 0;
 
 onMounted(async () => {
@@ -291,6 +313,10 @@ onMounted(async () => {
     </div>
 
     <div v-if="error" class="alert alert-danger small">{{ error }}</div>
+    <div v-if="delNotice" class="alert alert-success small py-2 d-flex align-items-start gap-2">
+      <i class="bi bi-check-circle mt-1"></i><div class="flex-grow-1">{{ delNotice }}</div>
+      <button type="button" class="btn-close btn-sm" aria-label="Isara" @click="delNotice = ''"></button>
+    </div>
 
     <div class="card border-0 shadow-sm">
       <div class="table-responsive">
@@ -324,8 +350,8 @@ onMounted(async () => {
               <td><span class="badge" :class="p.active ? 'text-bg-success' : 'text-bg-secondary'">{{ p.active ? "Active" : "Archived" }}</span></td>
               <td class="text-end text-nowrap">
                 <button v-if="f.productVariants" class="btn btn-sm btn-outline-secondary me-1" title="Variants (size, kulay…)" :aria-label="`Variants ng ${p.name}`" @click="openVariants(p)"><i class="bi bi-diagram-3"></i></button>
-                <button v-if="f.barcodeScanning" class="btn btn-sm btn-outline-secondary me-1" title="I-print ang barcode o QR label" :aria-label="`I-print ang barcode o QR label ng ${p.name}`" @click="labels = [p]"><i class="bi bi-upc"></i></button>
-                <button class="btn btn-sm btn-outline-primary" title="I-edit" @click="openEdit(p)"><i class="bi bi-pencil"></i></button>
+                <button class="btn btn-sm btn-outline-primary me-1" title="I-edit" :aria-label="`I-edit ang ${p.name}`" @click="openEdit(p)"><i class="bi bi-pencil"></i></button>
+                <button class="btn btn-sm btn-outline-danger" title="I-delete" :aria-label="`I-delete ang ${p.name}`" @click="openDelete(p)"><i class="bi bi-trash"></i></button>
               </td>
             </tr>
           </tbody>
@@ -374,6 +400,19 @@ onMounted(async () => {
       <template #footer>
         <button class="btn btn-secondary btn-sm" @click="vModal = null">Isara</button>
         <button class="btn btn-primary btn-sm" :disabled="vBusy || !vRows.some((v) => v.label.trim())" @click="saveVariants">Idagdag ang variants</button>
+      </template>
+    </AppModal>
+
+    <AppModal v-if="del" title="I-delete ang produkto" icon="bi-trash" @close="del = null">
+      <p class="mb-2">I-delete ang <strong>{{ del.p.name }}</strong>?</p>
+      <ul class="small text-muted ps-3 mb-2">
+        <li>Kung <strong>wala pang stock o benta</strong>, tuluyan itong mabubura (kasama ang litrato).</li>
+        <li>Kung <strong>mayroon na</strong> (kahit panimulang stock lang), itatago ito (Archived) para hindi masira ang stock record, benta at report. Hindi na ito lalabas sa POS. Maibabalik sa filter na "Archived".</li>
+      </ul>
+      <div v-if="del.err" class="alert alert-danger small py-2 mb-0">{{ del.err }}</div>
+      <template #footer>
+        <button class="btn btn-light btn-sm" @click="del = null">Bumalik</button>
+        <button class="btn btn-danger btn-sm" :disabled="del.busy" @click="doDelete"><span v-if="del.busy" class="spinner-border spinner-border-sm me-1"></span><i v-else class="bi bi-trash me-1"></i>I-delete</button>
       </template>
     </AppModal>
 
