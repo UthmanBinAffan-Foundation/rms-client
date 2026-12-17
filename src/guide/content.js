@@ -203,7 +203,7 @@ export const GUIDE = {
     steps: ["Profile: pangalan, address at contact (lalabas sa resibo).", "Uri ng negosyo: pindutin ang 'Gamitin ang default features'. Para magdagdag ng negosyo o branch, humiling sa Add-ons (may dagdag na bayad, kailangan ng approval).", "POS at payments: paraan ng bayad, max discount, at patakaran sa utang.", "Printer: RawBT para sa Android + Bluetooth thermal printer (sundan ang 4 na hakbang), at cash drawer na bubukas sa benta na may cash."],
     tips: ["Hindi inirerekomenda ang negative stock."],
   },
-  audit: { title: "Audit Log", roles: "admin", intro: "Sino, ano at kailan para sa mahahalagang aksyon (presyo, stock, void, refund, approval).", steps: ["Salain ayon sa aksyon o petsa."], tips: ["Hindi nabubura ang audit log."] },
+  audit: { title: "Audit Log", roles: "admin", intro: "Sino, ano, kailan at ano ang binago (luma → bago) para sa mahahalagang aksyon (presyo, stock, edit/void/refund, customer, settings).", steps: ["Salain ayon sa uri (Produkto, Benta, Customer, Settings…).", "Tingnan ang 'Ano ang binago': ang luma ay naka-strike, ang bago ay berde."], tips: ["30 araw lang itinatago ang audit log; kusang nabubura ang mas luma.", "Hindi ito mababago o mabubura ng user."] },
   billing: { title: "Billing", roles: "admin", intro: "Status ng subscription at pagbayad.", steps: ["Magbayad sa GCash na nakalagay (Copy).", "Ilagay ang Reference No., halaga at petsa, tapos isumite.", "Hintayin ang verification ng RDT Systems."], tips: [] },
   setup: {
     title: "Setup Wizard", roles: "admin",
