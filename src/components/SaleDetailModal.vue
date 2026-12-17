@@ -170,7 +170,7 @@ onMounted(load);
         </div>
         <label class="form-label small fw-semibold" for="voidReason">Dahilan</label>
         <input id="voidReason" v-model.trim="voidForm.reason" class="form-control form-control-sm mb-3" placeholder="hal. Maling item na-punch" />
-        <ApprovalFields v-if="!auth.isAdmin" v-model="approval" />
+        <ApprovalFields v-if="!auth.isAdmin" v-model:username="approval.username" v-model:pin="approval.pin" />
         <div v-if="actionErr" class="alert alert-danger small py-2 mt-3 mb-0">{{ actionErr }}</div>
       </form>
 
@@ -205,7 +205,7 @@ onMounted(load);
           </div>
         </div>
         <div class="fs-5 mb-3">Halaga ng refund: <strong>{{ pesoC(refundPreviewC) }}</strong></div>
-        <ApprovalFields v-if="!auth.isAdmin" v-model="approval" />
+        <ApprovalFields v-if="!auth.isAdmin" v-model:username="approval.username" v-model:pin="approval.pin" />
         <div v-if="actionErr" class="alert alert-danger small py-2 mt-3 mb-0">{{ actionErr }}</div>
       </form>
     </template>

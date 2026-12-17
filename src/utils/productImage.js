@@ -59,6 +59,6 @@ export async function shrinkImage(file) {
   throw new Error("Hindi mapaliit ang litrato. Subukan ang ibang litrato.");
 }
 
-// May camera scan ng barcode ba ang browser na ito? (Chrome sa Android: oo; iPhone/desktop: karaniwang wala)
-export const cameraScanSupported = () =>
-  typeof window !== "undefined" && "BarcodeDetector" in window && !!navigator.mediaDevices?.getUserMedia;
+// Puwede bang mag-camera scan? Kailangan lang ng camera: kapag walang built-in na
+// barcode reader ang browser (iPhone, laptop), may sariling reader ang app (utils/barcodeDetector.js).
+export const cameraScanSupported = () => typeof navigator !== "undefined" && !!navigator.mediaDevices?.getUserMedia;

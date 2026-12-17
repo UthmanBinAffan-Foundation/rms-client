@@ -11,7 +11,8 @@ import AppModal from "../../components/AppModal.vue";
 import ApprovalFields from "../../components/ApprovalFields.vue";
 import ReceiptPaper from "../../components/ReceiptPaper.vue";
 import CustomerPicker from "../../components/CustomerPicker.vue";
-import { offline, localProduct, localPricing, enqueueSale, offlineRef } from "../../offline/index.js";
+import { offline, localProduct, localPricing, enqueueSale, offlineRef, lookupLocal, catalogReady } from "../../offline/index.js";
+import CameraScanModal from "../../components/CameraScanModal.vue";
 import { priceCartLocal } from "../../offline/pricing.js";
 
 // ============================================================================
@@ -102,6 +103,24 @@ const slim = (p) => ({ _id: p._id, name: p.name, sku: p.sku, baseUnit: p.baseUni
 const LAYOUT_KEY = "pos.layout";
 const layout = ref(localStorage.getItem(LAYOUT_KEY) || auth.settings.posLayout || "BUTTONS");
 const buttonsLayout = computed(() => layout.value === "BUTTONS");
+// Scan gamit ang camera (barcode o QR) → idagdag sa cart
+const scanOpen = ref(false);
+const scanMsg = ref("");
+let scanMsgTimer;
+const showScanMsg = (m) => { scanMsg.value = m; clearTimeout(scanMsgTimer); if (m) scanMsgTimer = setTimeout(() => { scanMsg.value = ""; }, 4000); };
+async function onCameraScan(code) {
+  scanOpen.value = false;
+  let hit = catalogReady() ? lookupLocal(code) : null;
+  if (!hit && offline.online) {
+    try { hit = (await api.get("/products/lookup", { params: { code } })).data; } catch { hit = null; }
+  }
+  if (hit?.product) {
+    addProduct(hit.product, hit.unit || null, { focus: false });
+    showScanMsg("");
+  } else {
+    showScanMsg(`Walang produktong may code na "${code}".`);
+  }
+}
 function setLayout(v) {
   layout.value = v;
   localStorage.setItem(LAYOUT_KEY, v);
@@ -390,7 +409,9 @@ onBeforeUnmount(() => {
                 <button type="button" class="btn" :class="buttonsLayout ? 'btn-primary' : 'btn-outline-primary'" :aria-pressed="buttonsLayout" @click="setLayout('BUTTONS')"><i class="bi bi-grid-3x3-gap me-1"></i>Buttons</button>
                 <button type="button" class="btn" :class="!buttonsLayout ? 'btn-primary' : 'btn-outline-primary'" :aria-pressed="!buttonsLayout" @click="setLayout('SEARCH')"><i class="bi bi-search me-1"></i>Search bar</button>
               </div>
+              <button type="button" class="btn btn-success btn-sm ms-auto" title="I-scan ang barcode o QR code gamit ang camera" @click="showScanMsg(''); scanOpen = true"><i class="bi bi-upc-scan me-1"></i>Scan</button>
             </div>
+            <div v-if="scanMsg" class="alert alert-warning py-1 px-2 small mb-2" role="status">{{ scanMsg }}</div>
             <PosButtons v-if="buttonsLayout" @select="(p, unit) => addProduct(p, unit, { focus: false })" />
             <ProductPicker v-else ref="picker" scan offline-ok size="lg" placeholder="I-scan ang barcode o hanapin ang produkto… (F2)" @select="addProduct" />
             <div class="table-responsive mt-3">
@@ -503,7 +524,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
       <div v-else class="alert alert-success small py-2 mt-2">Bayad na lahat (non-cash / utang).</div>
-      <ApprovalFields v-if="needsApproval" v-model="approval" class="mt-3" :label="pay.needPin ? 'Lampas sa credit limit — kailangan ng Admin PIN' : `Discount na ${pesoC(quote.totalDiscountC)} — kailangan ng Admin PIN`" />
+      <ApprovalFields v-if="needsApproval" v-model:username="approval.username" v-model:pin="approval.pin" class="mt-3" :label="pay.needPin ? 'Lampas sa credit limit — kailangan ng Admin PIN' : `Discount na ${pesoC(quote.totalDiscountC)} — kailangan ng Admin PIN`" />
       <div v-if="pay.err" class="alert alert-danger small py-2 mt-3 mb-0">{{ pay.err }}<div v-if="pay.errDetails" class="fw-semibold">{{ pay.errDetails }}</div></div>
       <template #footer>
         <button class="btn btn-light" @click="payModal = false">Bumalik</button>
@@ -533,6 +554,7 @@ onBeforeUnmount(() => {
         <button class="btn btn-primary" @click="newSale"><i class="bi bi-plus-lg me-1"></i>Bagong benta (Enter)</button>
       </template>
     </AppModal>
+    <CameraScanModal v-if="scanOpen" @detected="onCameraScan" @close="scanOpen = false" />
   </div>
 </template>
 

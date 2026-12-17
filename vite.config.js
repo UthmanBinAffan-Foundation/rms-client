@@ -17,6 +17,15 @@ export default defineConfig({
         navigateFallbackDenylist: [/^\/api\//],
         cleanupOutdatedCaches: true,
         importScripts: ["push-sw.js"],
+        // Barcode reader (zxing .wasm, ~1 MB): hindi kasama sa unang install; kina-cache sa unang
+        // pindot ng Scan para gumana rin offline pagkatapos.
+        runtimeCaching: [
+          {
+            urlPattern: ({ url }) => url.pathname.endsWith(".wasm"),
+            handler: "CacheFirst",
+            options: { cacheName: "barcode-wasm", expiration: { maxEntries: 4 } },
+          },
+        ],
       },
       manifest: {
         name: "RDT Retail",

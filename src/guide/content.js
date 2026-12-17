@@ -23,7 +23,7 @@ export const GUIDE = {
     steps: [
       "Open Shift: ilagay ang barya sa kaha (opening float).",
       "I-scan ang barcode o i-type ang pangalan ng produkto (F2), tapos Enter. O pindutin ang ▼ para pumili sa listahan.",
-      "Display mode sa itaas: Buttons (default) o Search bar; isang pindot lang para magpalit. Sa Buttons: pumili ng category, tapos pindutin ang produkto. Puwede pa ring mag-scan.",
+      "Scan: pindutin para buksan ang camera at i-scan ang barcode o QR code (Android, iPhone o laptop na may camera). Display mode sa itaas: Buttons (default) o Search bar; isang pindot lang para magpalit. Sa Buttons: pumili ng category, tapos pindutin ang produkto. Puwede pa ring mag-scan.",
       "Sa cart, piliin ang Unit, Dami at Disc ₱ kung may discount.",
       "Optional: pumili ng Customer (kailangan kung Utang).",
       "Bayad (F9): ilagay ang cash na inabot, o GCash/Bank na may reference. Puwedeng pagsabayin.",
