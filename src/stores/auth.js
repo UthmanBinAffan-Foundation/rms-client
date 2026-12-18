@@ -24,6 +24,8 @@ export const useAuthStore = defineStore("auth", () => {
   const slug = computed(() => tenant.value?.slug || "");
   const businessName = computed(() => tenant.value?.businessName || "");
   const settings = computed(() => user.value?.settings || {});
+  // Trial na hindi pa tapos ang setup (ADMIN): kusang bubukas ang wizard kada bukas ng app, kahit itinago
+  const trialSetupDue = computed(() => can("settings.manage") && tenant.value?.status === "TRIAL" && settings.value.setupCompleted === false && !impersonating.value);
   const features = computed(() => settings.value.features || {});
   const homePath = computed(() => (isSuperAdmin.value ? "/superadmin" : "/dashboard"));
 
@@ -161,7 +163,7 @@ export const useAuthStore = defineStore("auth", () => {
     tenant, slug, businessName, settings, features, homePath,
     branches, activeBranch, setActiveBranch,
     billingLocked, setBillingLocked,
-    canSeeMenu, login, refreshMe, logout, beaconLogout, clearSession,
+    trialSetupDue, canSeeMenu, login, refreshMe, logout, beaconLogout, clearSession,
     impersonating, startImpersonation, stopImpersonation,
   };
 });

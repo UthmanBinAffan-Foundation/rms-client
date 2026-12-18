@@ -173,7 +173,7 @@ onMounted(async () => {
         <h5 class="fw-bold mb-1"><i class="bi bi-magic me-2 text-primary"></i>Setup ng {{ auth.businessName }}</h5>
         <div class="small text-muted">
           <span v-for="t in types" :key="t" class="badge text-bg-light border me-1">{{ businessTypeLabel(t) }}</span>
-          <span v-if="setup.status && !setup.status.active" class="badge text-bg-success">Tapos na ang setup</span>
+          <span v-if="setup.status?.completedAt" class="badge text-bg-success">Tapos na ang setup</span>
         </div>
       </div>
       <div class="ms-auto d-flex gap-2">

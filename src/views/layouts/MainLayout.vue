@@ -1,3 +1,9 @@
+<script>
+// Kada bukas ng app (hindi kada render ng layout): naipakita na ba ang wizard sa pag-load na ito?
+let shownThisLoad = false;
+const isReload = () => performance.getEntriesByType?.("navigation")?.[0]?.type === "reload";
+</script>
+
 <script setup>
 import { ref, computed, watch, onMounted, onBeforeUnmount } from "vue";
 import { useRoute, useRouter } from "vue-router";
@@ -57,13 +63,17 @@ onMounted(async () => {
   window.addEventListener("keydown", onKey);
   await auth.refreshMe().catch(() => {});
   startOffline(auth); // catalog + queue ng offline na POS
-  if (!setupOn.value) return;
-  await setup.load().catch(() => {});
-  // Unang pasok sa session na ito → buksan ang wizard (minsan lang; may "Itago muna")
-  if (!sessionStorage.getItem("setupAutoShown") && route.name !== "setup") {
-    sessionStorage.setItem("setupAutoShown", "1");
-    router.push("/setup");
-  }
+  const trialDue = auth.trialSetupDue;
+  if (!setupOn.value && !trialDue) return;
+  // Kapag hindi makuha (hal. offline): huwag harangan ang POS; susubukan ulit sa susunod na bukas
+  if (!(await setup.load().catch(() => null))) return;
+  // TRIAL na hindi pa tapos: kada bukas ng app at kada login, kahit itinago (hindi sa refresh, para hindi maabala ang ginagawa).
+  // Iba pa: minsan bawat login habang hindi pa tapos o itinatago.
+  const due = !sessionStorage.getItem("setupAutoShown") || (trialDue && !shownThisLoad && !isReload());
+  shownThisLoad = true;
+  if (!due) return;
+  sessionStorage.setItem("setupAutoShown", "1");
+  if (route.name !== "setup") router.push("/setup");
 });
 onBeforeUnmount(() => { window.removeEventListener("keydown", onKey); window.removeEventListener("open-guide", onOpenGuide); });
 // Pagbalik mula sa ibang page habang nagse-setup → i-update ang progress

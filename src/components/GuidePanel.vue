@@ -81,7 +81,8 @@ async function openWizard() {
           <div v-if="setup.status" class="form-check form-switch mt-2 mb-0">
             <input id="setupShow" class="form-check-input" type="checkbox" role="switch" :checked="setup.active" :disabled="busy" @change="toggleSetup($event.target.checked)" />
             <label class="form-check-label" for="setupShow">Ipakita ang Setup guide</label>
-            <div class="text-muted">Ang Setup button sa ibaba ng screen at ang kusang pagbukas ng wizard.</div>
+            <div v-if="auth.trialSetupDue" class="text-muted">Ang Setup button sa ibaba ng screen. Habang trial at hindi pa tapos ang setup, kusang bubukas ang wizard kada bukas ng app.</div>
+            <div v-else class="text-muted">Ang Setup button sa ibaba ng screen at ang kusang pagbukas ng wizard.</div>
           </div>
           <div v-if="toggleErr" class="text-danger mt-1">{{ toggleErr }}</div>
         </div></div>

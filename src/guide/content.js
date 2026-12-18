@@ -220,7 +220,7 @@ export const GUIDE = {
     title: "Setup Wizard", roles: "admin",
     intro: "Gabay sa unang setup ng tindahan. Kusang nache-check ang bawat hakbang kapag may data na.",
     steps: ["Sundan ang mga hakbang mula sa itaas.", "Ang mga optional ay puwedeng Laktawan.", "Tapusin kapag tapos na ang lahat ng kailangan."],
-    tips: ["Puwedeng itago muna at buksan ulit dito sa Gabay."],
+    tips: ["Trial account: kusang bubukas ang wizard kada bukas ng app hanggang pindutin ang Tapusin ang setup.", "Puwedeng itago ang Setup button at ipakita ulit dito sa Gabay."],
   },
 };
 
