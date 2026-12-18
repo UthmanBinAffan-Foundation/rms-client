@@ -215,6 +215,12 @@ export const GUIDE = {
     tips: ["Hindi inirerekomenda ang negative stock."],
   },
   audit: { title: "Audit Log", roles: "admin", intro: "Sino, ano, kailan at ano ang binago (luma → bago) para sa mahahalagang aksyon (presyo, stock, edit/void/refund, customer, settings).", steps: ["Salain ayon sa uri (Produkto, Benta, Customer, Settings…).", "Tingnan ang 'Ano ang binago': ang luma ay naka-strike, ang bago ay berde."], tips: ["30 araw lang itinatago ang audit log; kusang nabubura ang mas luma.", "Hindi ito mababago o mabubura ng user."] },
+  backup: {
+    title: "Data Backup", roles: "admin",
+    intro: "Sariling kopya ng data ng tindahan: CSV (Excel), PDF, o Full Backup (JSON).",
+    steps: ["Piliin ang petsa: ngayong araw, ngayong buwan, o Mula at Hanggang.", "Piliin ang Records at Reports na isasama (o Piliin lahat).", "Pindutin ang Download CSV o Download PDF.", "Full Backup (JSON): lahat ng data ng negosyo, anumang petsa. Gawin kahit lingguhan."],
+    tips: ["May pangalan, contact at utang ng customers ang backup: itago sa ligtas na lugar.", "Hindi kasama sa Full Backup ang password, PIN at mga litrato ng produkto.", "Kopya lang ito: hindi pa ito naibabalik sa app nang kusa."],
+  },
   billing: { title: "Billing", roles: "admin", intro: "Status ng subscription at pagbayad.", steps: ["Magbayad sa GCash na nakalagay (Copy).", "Ilagay ang Reference No., halaga at petsa, tapos isumite.", "Hintayin ang verification ng RDT Systems."], tips: [] },
   setup: {
     title: "Setup Wizard", roles: "admin",

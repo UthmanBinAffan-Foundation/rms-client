@@ -11,7 +11,8 @@ export default defineConfig({
       includeAssets: ["icons/apple-touch-icon.png", "icons/favicon-32.png", "icons/favicon-64.png", "icons/logo-96.png"],
       workbox: {
         globPatterns: ["**/*.{js,css,html,svg,png,woff2}"],
-        globIgnores: ["**/icons/icon-logo.*"], // pinagkunan lang ng mga icon
+        // icon-logo: pinagkunan lang ng mga icon. Ang PDF library (Data Backup) ay dina-download lang kapag ginamit
+        globIgnores: ["**/icons/icon-logo.*", "**/assets/{jspdf,html2canvas,purify,index.es}*"],
         navigateFallback: "/index.html",
         // Huwag i-cache ang API (laging live ang benta at stock)
         navigateFallbackDenylist: [/^\/api\//],

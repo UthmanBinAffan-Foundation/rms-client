@@ -26,6 +26,7 @@ export const ADMIN_MENUS = [
   { key: "users", path: "/users", icon: "bi-person-gear", label: "Manage Users", perm: "users.manage" },
   { key: "settings", path: "/settings", icon: "bi-gear", label: "Settings", perm: "settings.manage" },
   { key: "audit", path: "/audit-logs", icon: "bi-journal-text", label: "Audit Log", perm: "audit.read" },
+  { key: "backup", path: "/backup", icon: "bi-cloud-download", label: "Data Backup", perm: "backup.download" },
   { key: "billing", path: "/billing", icon: "bi-credit-card", label: "Billing", perm: "billing.manage" },
 ];
 

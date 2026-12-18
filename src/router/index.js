@@ -39,6 +39,7 @@ const routes = [
       { path: "users", name: "users", component: () => import("../views/admin/UsersView.vue"), meta: { menu: "users" } },
       { path: "settings", name: "settings", component: () => import("../views/admin/SettingsView.vue"), meta: { menu: "settings" } },
       { path: "audit-logs", name: "audit-logs", component: () => import("../views/admin/AuditLogView.vue"), meta: { menu: "audit" } },
+      { path: "backup", name: "backup", component: () => import("../views/admin/BackupView.vue"), meta: { menu: "backup" } },
       { path: "billing", name: "billing", component: () => import("../views/admin/BillingView.vue"), meta: { menu: "billing" } },
     ],
   },

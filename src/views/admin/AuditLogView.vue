@@ -34,6 +34,7 @@ const ACTIONS = {
   BRANCH_CREATED: "Bagong branch", BRANCH_UPDATED: "Binago ang branch", CATEGORY_CREATED: "Bagong category", CATEGORY_UPDATED: "Binago ang category",
   SUPPLIER_CREATED: "Bagong supplier", SUPPLIER_UPDATED: "Binago ang supplier",
   EXPENSE_CREATED: "Bagong gastos", EXPENSE_VOIDED: "Void ng gastos", CASH_SESSION_OPENED: "Bukas ng shift", CASH_SESSION_CLOSED: "Sara ng shift", CASH_COUNTED: "Bilang ng kaha",
+  BACKUP_DOWNLOADED: "Nag-download ng backup",
 };
 
 const LABELS = {
@@ -47,7 +48,7 @@ const LABELS = {
   contactNumber: "Contact", role: "Role", fullName: "Buong pangalan", branch: "Branch", qtyM: "Stock", saleNo: "Sale no.",
   totalC: "Total", creditC: "Utang", amountC: "Halaga", discountC: "Discount", grossC: "Gross", method: "Paraan", reference: "Reference",
   approvedBy: "Approved ni", customer: "Customer", direction: "Uri", openingBalanceC: "Lumang utang", openingDate: "Petsa ng lumang utang",
-  status: "Status", plan: "Plan", units: "Units",
+  status: "Status", plan: "Plan", units: "Units", from: "Mula", to: "Hanggang", laman: "Laman",
 };
 const lab = (k) => LABELS[k] || k;
 const fieldLabel = (path) => {
