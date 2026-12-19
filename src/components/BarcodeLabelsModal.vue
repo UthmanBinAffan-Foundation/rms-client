@@ -1,5 +1,5 @@
 <script setup>
-import { ref, reactive, computed } from "vue";
+import { ref, reactive, computed, onMounted } from "vue";
 import AppModal from "./AppModal.vue";
 import ProductPicker from "./ProductPicker.vue";
 import { barcodeSvg } from "../utils/barcode.js";
@@ -9,7 +9,7 @@ import { printElement } from "../utils/print.js";
 import { pesoC } from "../utils/qty.js";
 
 // ============================================================================
-// Pag-print ng label (Products & Pricing). Isang hilera = isang code (base unit o
+// Pag-print ng label ng produkto (icon sa bawat hilera ng Products & Pricing; puwedeng magsama ng iba). Isang hilera = isang code (base unit o
 // mas malaking unit), may bilang ng kopya. Barcode (pahaba) o QR code (parisukat):
 // iisa ang laman, kaya pareho silang nababasa sa POS. Sticker sa A4 o label
 // printer (isang label kada "pahina").
@@ -41,7 +41,7 @@ function addProduct(p) {
     if (!u.sell) continue;
     const isBase = u.code === p.baseUnit?.code;
     const code = u.barcode || (isBase ? p.barcodes?.[0] : "");
-    if (code) found.push({ key: `${p._id}:${u.code}`, name: p.name, unit: u.label || u.code, code, priceC: u.priceC, qty: 1 });
+    if (code) found.push({ key: `${p._id}:${u.code}`, name: p.name, unit: u.label || u.code, code, priceC: u.priceC, qty: found.length ? 0 : 1 }); // sako/case: 0 muna
   }
   if (!found.length) {
     if (!missing.value.includes(p.name)) missing.value.push(p.name);
@@ -50,6 +50,9 @@ function addProduct(p) {
   for (const r of found) if (!rows.value.some((x) => x.key === r.key)) rows.value.push(r);
 }
 props.products.forEach(addProduct);
+const title = computed(() => `I-print ang barcode / QR${props.products.length === 1 ? ` — ${props.products[0].name}` : ""}`);
+// Qty agad ang naka-focus (naka-select para palitan na lang)
+onMounted(() => setTimeout(() => document.querySelector(".bl-qty")?.select(), 100));
 
 const total = computed(() => rows.value.reduce((s, r) => s + Math.max(0, Math.floor(Number(r.qty) || 0)), 0));
 const L = computed(() => LAYOUTS[opts.layout]);
@@ -103,7 +106,7 @@ const previewHtml = computed(() => sheetHtml(L.value.perPage > 1 ? L.value.perPa
 const err = ref("");
 function print() {
   err.value = "";
-  if (!total.value) { err.value = "Walang label na ipi-print. Lagyan ng bilang ang kahit isang code."; return; }
+  if (!total.value) { err.value = "Walang label na ipi-print. Ilagay ang Qty."; return; }
   if (total.value > MAX_LABELS) { err.value = `Hanggang ${MAX_LABELS} na label bawat print.`; return; }
   localStorage.setItem("label-layout", opts.layout);
   const el = document.createElement("div");
@@ -113,29 +116,29 @@ function print() {
 </script>
 
 <template>
-  <AppModal title="Barcode / QR labels" icon="bi-upc" size="modal-xl" @close="emit('close')">
+  <AppModal :title="title" icon="bi-upc" size="modal-xl" @close="emit('close')">
     <div class="row g-3">
       <div class="col-lg-6">
-        <ProductPicker placeholder="Idagdag ang produkto (pangalan o barcode)…" scan @select="(p) => addProduct(p)" />
-        <div v-if="missing.length" class="alert alert-warning py-2 small mt-2 mb-0">
+        <div v-if="missing.length" class="alert alert-warning py-2 small mb-2">
           <strong>Walang barcode:</strong> {{ missing.join(", ") }}. I-edit ang produkto at pindutin ang <i class="bi bi-magic"></i> sa tabi ng barcode.
           <button type="button" class="btn btn-link btn-sm p-0 ms-1" @click="missing = []">Isara</button>
         </div>
-        <div class="table-responsive mt-2" style="max-height: 46vh;">
+        <div v-if="rows.length" class="table-responsive" style="max-height: 46vh;">
           <table class="table table-sm align-middle mb-0">
-            <thead class="small text-muted"><tr><th>Produkto</th><th>Code</th><th style="width: 90px;">Kopya</th><th></th></tr></thead>
+            <thead class="small text-muted"><tr><th>Produkto</th><th>Code</th><th style="width: 90px;">Qty</th><th></th></tr></thead>
             <tbody>
-              <tr v-if="!rows.length"><td colspan="4" class="text-center text-muted small py-4">Maghanap o mag-scan ng produkto sa itaas.</td></tr>
               <tr v-for="(r, i) in rows" :key="r.key">
                 <td class="small"><div class="fw-semibold">{{ r.name }}</div><div class="text-muted">{{ r.unit }} · {{ pesoC(r.priceC) }}</div></td>
                 <td class="small font-monospace">{{ r.code }}</td>
-                <td><input v-model="r.qty" type="number" min="0" max="600" step="1" class="form-control form-control-sm" :aria-label="`Bilang ng kopya ng ${r.name}`" /></td>
+                <td><input v-model="r.qty" type="number" min="0" max="600" step="1" class="form-control form-control-sm bl-qty" inputmode="numeric" :aria-label="`Ilang label ng ${r.name} (${r.unit})`" @keyup.enter="print" /></td>
                 <td><button type="button" class="btn btn-sm btn-link text-danger p-0" :aria-label="`Alisin ang ${r.name}`" @click="rows.splice(i, 1)"><i class="bi bi-x-lg"></i></button></td>
               </tr>
             </tbody>
           </table>
         </div>
         <div v-if="badCodes.length" class="small text-danger mt-1">Hindi maiprint ang {{ isQr ? "QR code" : "barcode" }} na ito: {{ badCodes.join(", ") }}</div>
+        <div class="small text-muted mt-3 mb-1">Magsama ng ibang produkto sa parehong print (optional)</div>
+        <ProductPicker placeholder="Pangalan o barcode…" scan @select="(p) => addProduct(p)" />
       </div>
 
       <div class="col-lg-6">
@@ -145,7 +148,7 @@ function print() {
           <button type="button" class="btn" :class="isQr ? 'btn-primary' : 'btn-outline-secondary'" :aria-pressed="isQr" @click="opts.codeType = 'QR'"><i class="bi bi-qr-code me-1"></i>QR code</button>
         </div>
         <div v-if="isQr" class="small text-muted mb-2">Ang QR ay nababasa ng camera ng phone o ng 2D scanner. Kung laser scanner ang gamit sa POS, Barcode ang piliin.</div>
-        <label class="form-label small fw-semibold" for="blLayout">Papel</label>
+        <label class="form-label small fw-semibold d-block" for="blLayout">Papel</label>
         <select id="blLayout" v-model="opts.layout" class="form-select form-select-sm">
           <option v-for="(l, k) in LAYOUTS" :key="k" :value="k">{{ l.label }}</option>
         </select>

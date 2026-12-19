@@ -97,6 +97,7 @@ export const GUIDE = {
       "Units at presyo: magdagdag ng mas malaking unit (sako, case, tali), ang laman nito, presyo at barcode.",
       "Reorder point: kapag umabot dito ang stock, lalabas sa Mababang stock.",
       "Import (Excel o CSV): maraming produkto nang sabay, diretso mula sa Excel file. Tingnan ang gabay na \"Pag-import mula sa Excel\".",
+      "I-print ang barcode / QR (kung naka-ON ang Barcode scanning): pindutin ang barcode icon sa tabi ng lapis, ilagay ang Qty, tapos I-print.",
       "Variants (kung naka-ON): pindutin ang icon na diagram sa produkto para gumawa ng size/kulay/flavor. Bawat variant ay may sariling stock, presyo at barcode.",
       "May expiry (kung naka-ON ang Expiry tracking): hihingin ang lot at expiry date sa pag-receive.",
     ],

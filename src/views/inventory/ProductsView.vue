@@ -55,7 +55,7 @@ watch(() => [filters.category, filters.status], () => load(1));
 // Gawa / edit ng produkto (components/ProductFormModal.vue)
 // ---------------------------------------------------------------------------
 const modal = ref(null); // { product } (null = bago)
-// Barcode labels: null = sarado; [] o [produkto…] = bukas
+// Print ng barcode / QR ng isang produkto: null = sarado; [produkto] = bukas
 const labels = ref(null);
 const busy = ref(false);
 const openNew = () => { modal.value = { product: null }; };
@@ -289,7 +289,6 @@ onMounted(async () => {
       <div class="ms-auto d-flex flex-wrap gap-2">
         <button class="btn btn-outline-secondary btn-sm" @click="catModal = true"><i class="bi bi-folder2 me-1"></i>Categories</button>
         <button class="btn btn-outline-secondary btn-sm" @click="importModal = true; importResult = null; importErr = ''"><i class="bi bi-file-earmark-excel me-1"></i>Import Excel/CSV</button>
-        <button v-if="f.barcodeScanning" class="btn btn-outline-secondary btn-sm" @click="labels = []"><i class="bi bi-upc me-1"></i>Barcode / QR labels</button>
         <button class="btn btn-primary btn-sm" @click="openNew"><i class="bi bi-plus-lg me-1"></i>Bagong Produkto</button>
       </div>
     </div>
@@ -350,6 +349,7 @@ onMounted(async () => {
               <td><span class="badge" :class="p.active ? 'text-bg-success' : 'text-bg-secondary'">{{ p.active ? "Active" : "Archived" }}</span></td>
               <td class="text-end text-nowrap">
                 <button v-if="f.productVariants" class="btn btn-sm btn-outline-secondary me-1" title="Variants (size, kulay…)" :aria-label="`Variants ng ${p.name}`" @click="openVariants(p)"><i class="bi bi-diagram-3"></i></button>
+                <button v-if="f.barcodeScanning" class="btn btn-sm btn-outline-secondary me-1" title="I-print ang barcode / QR code" :aria-label="`I-print ang barcode ng ${p.name}`" @click="labels = [p]"><i class="bi bi-upc-scan"></i></button>
                 <button class="btn btn-sm btn-outline-primary me-1" title="I-edit" :aria-label="`I-edit ang ${p.name}`" @click="openEdit(p)"><i class="bi bi-pencil"></i></button>
                 <button class="btn btn-sm btn-outline-danger" title="I-delete" :aria-label="`I-delete ang ${p.name}`" @click="openDelete(p)"><i class="bi bi-trash"></i></button>
               </td>
