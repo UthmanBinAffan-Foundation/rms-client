@@ -305,6 +305,7 @@ watch(expiryOn, (on) => on && loadExpiring()); // features galing sa refreshMe
               <option v-for="(lbl, k) in ADJUST_REASONS" :key="k" :value="k">{{ lbl }}</option>
             </select>
           </div>
+          <div v-if="showCost" class="col-12 form-text mt-1">Dami lang ang binabago rito. Mali ang puhunan? Itama sa Products &amp; Pricing → I-edit.</div>
           <div class="col-12"><label class="form-label small fw-semibold" for="aNotes">Paliwanag{{ form.reason === "OTHER" ? " *" : "" }}</label><input id="aNotes" v-model="form.notes" class="form-control form-control-sm" maxlength="250" /></div>
         </template>
       </div>

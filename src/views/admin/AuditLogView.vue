@@ -1,7 +1,7 @@
 <script setup>
 import { ref, onMounted } from "vue";
 import api, { errMsg } from "../../services/api.js";
-import { pesoC } from "../../utils/qty.js";
+import { pesoC, pesoMC } from "../../utils/qty.js";
 
 // Audit log: sino, ano, kailan, at ANO ANG BINAGO (luma → bago).
 // Itinatago lang ng 30 araw (kusang nabubura ang mas luma).
@@ -28,7 +28,7 @@ const ACTIONS = {
   CUSTOMER_CREATED: "Bagong customer", CUSTOMER_UPDATED: "Binago ang customer", CUSTOMER_CREDIT_LIMIT_CHANGED: "Binago ang credit limit",
   CUSTOMER_ARCHIVED: "Na-delete ang customer", CUSTOMER_RESTORED: "Ibinalik ang customer", CUSTOMER_PAYMENT: "Bayad sa utang",
   CUSTOMER_BALANCE_ADJUSTED: "Adjustment sa utang",
-  STOCK_ADJUSTED: "Stock adjustment", STOCK_OPENING: "Panimulang stock", STOCK_COUNT_CREATED: "Bilang ng stock", STOCK_COUNT_APPROVED: "Na-approve ang bilang",
+  STOCK_ADJUSTED: "Stock adjustment", STOCK_OPENING: "Panimulang stock", STOCK_COST_CORRECTED: "Itinama ang puhunan", STOCK_COUNT_CREATED: "Bilang ng stock", STOCK_COUNT_APPROVED: "Na-approve ang bilang",
   SETTINGS_UPDATED: "Binago ang settings", NEGATIVE_STOCK_TOGGLED: "Negative stock (settings)", SETUP_COMPLETED: "Tapos ang setup",
   USER_CREATED: "Bagong user", USER_UPDATED: "Binago ang user", USER_PASSWORD_RESET: "Reset ng password",
   BRANCH_CREATED: "Bagong branch", BRANCH_UPDATED: "Binago ang branch", CATEGORY_CREATED: "Bagong category", CATEGORY_UPDATED: "Binago ang category",
@@ -48,7 +48,7 @@ const LABELS = {
   contactNumber: "Contact", role: "Role", fullName: "Buong pangalan", branch: "Branch", qtyM: "Stock", saleNo: "Sale no.",
   totalC: "Total", creditC: "Utang", amountC: "Halaga", discountC: "Discount", grossC: "Gross", method: "Paraan", reference: "Reference",
   approvedBy: "Approved ni", customer: "Customer", direction: "Uri", openingBalanceC: "Lumang utang", openingDate: "Petsa ng lumang utang",
-  status: "Status", plan: "Plan", units: "Units", from: "Mula", to: "Hanggang", laman: "Laman",
+  status: "Status", plan: "Plan", units: "Units", from: "Mula", to: "Hanggang", laman: "Laman", avgCostMC: "Puhunan (kada base unit)", unitCostMC: "Puhunan (kada base unit)",
 };
 const lab = (k) => LABELS[k] || k;
 const fieldLabel = (path) => {
@@ -65,6 +65,7 @@ function val(path, v) {
   if (v === null || v === undefined || v === "") return "(wala)";
   if (typeof v === "boolean") return v ? "Oo" : "Hindi";
   if (Array.isArray(v)) return v.length ? v.map((x) => val(key, x)).join(", ") : "(wala)";
+  if (typeof v === "number" && /MC$/.test(key)) return pesoMC(v); // bago ang C: milli-centavos
   if (typeof v === "number" && /C$/.test(key)) return pesoC(v);
   if (typeof v === "number" && /M$/.test(key)) return String(v / 1000);
   if (typeof v === "string" && ISO.test(v)) return fmt(v);

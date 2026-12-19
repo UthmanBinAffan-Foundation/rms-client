@@ -143,6 +143,7 @@ export const GUIDE = {
     intro: "Stock ng aktibong branch, puhunan at halaga.",
     steps: [
       "Opening: unang lagay ng stock, kasama ang puhunan kada unit.",
+      "Mali ang puhunan? Products & Pricing → I-edit (lapis) → palitan ang Puhunan → I-save. Naka-check ang pagtama rin sa tubo ng mga naibenta na.",
       "Adjust: Dagdag o Bawas, may dahilan (nasira, nawala, nagamit…).",
       "Stock card: lahat ng galaw ng isang produkto (at ang mga batch kung may expiry).",
       "Malapit mag-expire: listahan ng expired at mag-e-expire na batch. I-write off ang expired.",

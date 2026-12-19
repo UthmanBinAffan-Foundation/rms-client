@@ -219,6 +219,24 @@ function removePhoto() {
   form.photoRemove = !!form.imageId;
   photoInfo.value = "";
 }
+// ===== Edit: pagtatama ng puhunan (average cost sa aktibong branch) =====
+const cost = reactive({ loaded: false, has: false, avgMC: 0, unit: "", value: "", touched: false, sales: 0, fixSales: true });
+const costUnit = computed(() => stockUnits.value.find((u) => u.code === cost.unit) || stockUnits.value[0]);
+const fillCost = () => { if (!cost.touched) cost.value = cost.avgMC ? ((cost.avgMC * costUnit.value.factor) / 100000).toFixed(2) : ""; };
+watch(() => costUnit.value.factor, fillCost);
+async function loadCost(id) {
+  try {
+    const { data } = await api.get(`/inventory/${id}/cost`);
+    Object.assign(cost, { loaded: true, has: data.hasRecord, avgMC: data.avgCostMC });
+    fillCost();
+  } catch { /* hindi makuha (hal. offline): itago ang field, tuloy ang edit */ }
+}
+// Unang palit sa puhunan: ilan ang bentang gumamit ng lumang halaga?
+async function onCostInput() {
+  if (cost.touched) return;
+  cost.touched = true;
+  try { cost.sales = (await api.get(`/inventory/${modal.value.id}/cost`, { params: { sales: 1 } })).data.salesCount || 0; } catch { /* ok: walang check box */ }
+}
 const numOk = (v) => v === "" || v == null || (Number.isFinite(Number(v)) && Number(v) >= 0);
 
 async function save() {
@@ -234,6 +252,9 @@ async function save() {
       return;
     }
   }
+  // Ipadala lang kapag binago talaga (iwas rounding ng average cost)
+  const withCost = !!modal.value.id && cost.has && cost.touched;
+  if (withCost && (String(cost.value).trim() === "" || !numOk(cost.value))) { formErr.value = "Ilagay ang tamang puhunan (numero lang, walang ₱ o comma)."; return; }
   busy.value = true;
   let savedId = null;
   try {
@@ -278,6 +299,13 @@ async function save() {
       problems.push(`stock (${errMsg(e).replace(/\.$/, "")}). Ilagay ito sa Inventory → Opening`);
     }
   }
+  if (withCost) {
+    try {
+      await api.patch(`/inventory/${savedId}/cost`, { unit: costUnit.value.code, unitCost: String(cost.value).trim(), fixSales: cost.sales > 0 && cost.fixSales });
+    } catch (e) {
+      problems.push(`puhunan (${errMsg(e).replace(/\.$/, "")})`);
+    }
+  }
   busy.value = false;
   emit("saved", { id: savedId, name: form.name, withStock, problem: problems.length ? `Na-save ang "${form.name}", pero hindi ang ${problems.join(" at ")}.`.replace(/\.\.$/, ".") : "" });
 }
@@ -297,7 +325,10 @@ const showIcons = ref(false);
 const shownIcon = computed(() => iconFor({ icon: form.icon, name: form.name, brand: form.brand }, catName(form.category)));
 function pickIcon(e) { form.icon = e; showIcons.value = false; }
 
-if (props.product) openEdit(props.product);
+if (props.product) {
+  openEdit(props.product);
+  if (canStock.value && canCost.value) loadCost(props.product._id);
+}
 else openNew();
 </script>
 
@@ -387,6 +418,25 @@ else openNew();
         <div class="col-6 col-md-4">
           <label class="form-label small fw-semibold" for="pPrice">Presyo * <span class="fw-normal text-muted">kada {{ form.baseLabel || form.baseCode }}</span></label>
           <div class="input-group"><span class="input-group-text">₱</span><input id="pPrice" v-model="form.base.price" class="form-control" inputmode="decimal" placeholder="0.00" /></div>
+        </div>
+        <div v-if="modal.id && cost.loaded" class="col-12 col-md-6">
+          <label class="form-label small fw-semibold" for="pCostEdit">Puhunan <span class="fw-normal text-muted">kada {{ costUnit.label }}<template v-if="auth.branches.length > 1"> · {{ auth.activeBranch?.name }}</template></span></label>
+          <template v-if="cost.has">
+            <div class="input-group">
+              <span class="input-group-text">₱</span>
+              <input id="pCostEdit" v-model="cost.value" class="form-control" inputmode="decimal" placeholder="0.00" @input="onCostInput" />
+              <select v-if="stockUnits.length > 1" v-model="cost.unit" class="form-select flex-grow-0 w-auto" aria-label="Unit ng puhunan">
+                <option v-for="(u, i) in stockUnits" :key="u.code" :value="i ? u.code : ''">{{ u.code }}</option>
+              </select>
+            </div>
+            <div v-if="cost.touched && cost.sales" class="form-check mt-2 mb-0">
+              <input id="pCostFix" v-model="cost.fixSales" class="form-check-input" type="checkbox" />
+              <label class="form-check-label small" for="pCostFix">Itama rin ang tubo ng <strong>{{ cost.sales }} benta</strong> na gumamit ng lumang puhunan</label>
+              <div class="form-text mt-0">Alisin ang check kung nagbago lang ang presyo ng supplier.</div>
+            </div>
+            <div v-else class="form-text">Average ng stock ngayon. Palitan kung mali ang nailagay.</div>
+          </template>
+          <div v-else class="form-text mt-0">Wala pang stock. Ilagay ang puhunan sa Inventory → Opening.</div>
         </div>
         <template v-if="!modal.id && canStock">
           <div v-if="canCost" class="col-6 col-md-4">
