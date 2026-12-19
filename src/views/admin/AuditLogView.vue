@@ -43,7 +43,7 @@ const LABELS = {
   active: "Active", allowFraction: "May decimal na dami", reorderPointM: "Reorder point", trackExpiry: "May expiry", icon: "Icon",
   phone: "Contact", address: "Address", notes: "Notes", creditLimitC: "Credit limit", cashierMaxDiscountPct: "Max discount ng cashier (%)",
   creditLimitPolicy: "Lampas sa credit limit", defaultCreditLimitC: "Default na credit limit", enabledPaymentMethods: "Paraan ng bayad",
-  allowNegativeStock: "Negative stock", posLayout: "POS display", codeType: "Uri ng code", cashierCanPayout: "Payout ng cashier",
+  allowNegativeStock: "Negative stock", posLayout: "POS display", codeType: "Uri ng code", labelMultiProduct: "Ibang produkto sa iisang print", cashierCanPayout: "Payout ng cashier",
   expiryWarnDays: "Babala bago mag-expire (araw)", types: "Uri ng negosyo", businessName: "Pangalan ng negosyo", ownerName: "May-ari",
   contactNumber: "Contact", role: "Role", fullName: "Buong pangalan", branch: "Branch", qtyM: "Stock", saleNo: "Sale no.",
   totalC: "Total", creditC: "Utang", amountC: "Halaga", discountC: "Discount", grossC: "Gross", method: "Paraan", reference: "Reference",

@@ -17,7 +17,7 @@ const form = reactive({
   profile: { businessName: "", ownerName: "", address: "", contactNumber: "", messengerId: "" },
   enabledBusinessTypes: [], primaryBusinessType: "",
   features: {}, allowNegativeStock: false, enabledPaymentMethods: [],
-  cashierMaxDiscountPct: 0, creditLimitPolicy: "BLOCK", defaultCreditLimit: 5000, cashierCanPayout: false, expiryWarnDays: 30, posLayout: "BUTTONS", codeType: "BARCODE",
+  cashierMaxDiscountPct: 0, creditLimitPolicy: "BLOCK", defaultCreditLimit: 5000, cashierCanPayout: false, expiryWarnDays: 30, posLayout: "BUTTONS", codeType: "BARCODE", labelMultiProduct: false,
   printing: { method: "BROWSER", cashDrawer: false, drawerPin: 2 },
 });
 
@@ -32,7 +32,7 @@ async function load() {
     form.primaryBusinessType = data.tenant.primaryBusinessType || "";
     form.features = { ...data.settings.features };
     form.printing = { method: "BROWSER", cashDrawer: false, drawerPin: 2, ...(data.settings.printing || {}) };
-    for (const k of ["allowNegativeStock", "enabledPaymentMethods", "cashierMaxDiscountPct", "creditLimitPolicy", "cashierCanPayout", "expiryWarnDays", "posLayout", "codeType"]) form[k] = data.settings[k] ?? form[k];
+    for (const k of ["allowNegativeStock", "enabledPaymentMethods", "cashierMaxDiscountPct", "creditLimitPolicy", "cashierCanPayout", "expiryWarnDays", "posLayout", "codeType", "labelMultiProduct"]) form[k] = data.settings[k] ?? form[k];
     form.defaultCreditLimit = (data.settings.defaultCreditLimitC ?? 500000) / 100;
   } catch (e) {
     error.value = errMsg(e);
@@ -170,6 +170,10 @@ onMounted(load);
             </div>
           </div>
           <div class="form-check form-switch mt-3">
+            <input id="sLabelMulti" v-model="form.labelMultiProduct" class="form-check-input" type="checkbox" />
+            <label class="form-check-label small" for="sLabelMulti">Puwedeng magsama ng ibang produkto sa iisang print ng barcode / QR</label>
+          </div>
+          <div class="form-check form-switch mt-2">
             <input id="sPayout" v-model="form.cashierCanPayout" class="form-check-input" type="checkbox" />
             <label class="form-check-label small" for="sPayout">Pwedeng mag-cash-out/payout ang cashier sa sariling shift</label>
           </div>
