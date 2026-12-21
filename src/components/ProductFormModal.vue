@@ -106,6 +106,7 @@ function openNew() {
   formErr.value = "";
   photoErr.value = "";
   photoInfo.value = "";
+  Object.assign(online, { open: false, results: [], err: "" });
   moreOpen.value = false;
   loadImgUsage();
   // Kusang barcode para sa bagong produkto (puwedeng palitan kung may sariling barcode)
@@ -145,6 +146,7 @@ function openEdit(p) {
   formErr.value = "";
   photoErr.value = "";
   photoInfo.value = "";
+  Object.assign(online, { open: false, results: [], err: "" });
   moreOpen.value = true;
   loadImgUsage();
 }
@@ -214,6 +216,55 @@ async function onPhoto(e) {
     photoBusy.value = false;
   }
 }
+// ===== Hanapin online: hanggang 3 mungkahing litrato (barcode, tapos pangalan) =====
+// Listahan lang ng link ang galing sa server; ang litrato ay diretsong dina-download
+// ng browser mula sa pinagmulan, pinaliliit dito (160px), saka ina-upload gaya ng dati.
+const online = reactive({ open: false, loading: false, results: [], err: "", picking: "" });
+const onlineBarcode = computed(() => String(form.base?.barcode || form.barcodes?.[0] || "").trim());
+const canSearchOnline = computed(() => String(form.name || "").trim().length >= 2 || /^\d{8,14}$/.test(onlineBarcode.value));
+async function searchOnline() {
+  photoErr.value = "";
+  Object.assign(online, { open: true, loading: true, results: [], err: "" });
+  if (!navigator.onLine) { Object.assign(online, { loading: false, err: "Kailangan ng internet para maghanap." }); return; }
+  try {
+    const { data } = await api.get("/products/image-suggest", { params: { name: String(form.name || "").trim(), barcode: onlineBarcode.value } });
+    online.results = data.results || [];
+    if (!online.results.length) online.err = "Walang nakitang litrato. Subukang baguhin ang pangalan (hal. brand + produkto), o gamitin ang Kunan.";
+  } catch (e) {
+    online.err = errMsg(e);
+  } finally {
+    online.loading = false;
+  }
+}
+async function downloadSuggestion(url) {
+  try {
+    const r = await fetch(url, { mode: "cors", credentials: "omit", referrerPolicy: "no-referrer" });
+    if (r.ok) return await r.blob();
+  } catch { /* hindi pinapayagan ng site: sa server na lang */ }
+  const { data } = await api.get("/products/image-suggest/file", { params: { u: url }, responseType: "blob" });
+  return data;
+}
+async function pickOnline(r) {
+  if (imgFull.value) {
+    photoErr.value = `Umabot na sa limit na ${imgUsage.value.limit} litrato. Magbura ng litrato ng ibang produkto, o makipag-ugnayan sa RDT para dagdagan.`;
+    return;
+  }
+  online.picking = r.url;
+  online.err = "";
+  try {
+    const blob = await downloadSuggestion(r.url);
+    const out = await shrinkImage(blob);
+    form.photoPending = out.dataUrl;
+    form.photoRemove = false;
+    photoInfo.value = `Mula sa ${r.source}${r.credit ? ` (${r.credit})` : ""} · ${Math.max(1, Math.round(out.bytes / 1024))} KB`;
+    online.open = false;
+  } catch {
+    online.err = "Hindi makuha ang litratong iyan. Pumili ng iba.";
+  } finally {
+    online.picking = "";
+  }
+}
+
 function removePhoto() {
   form.photoPending = "";
   form.photoRemove = !!form.imageId;
@@ -355,6 +406,9 @@ else openNew();
                 <input type="file" accept="image/*" capture="environment" class="d-none" @change="onPhoto" /></label>
               <label class="btn btn-sm btn-outline-primary mb-0" :class="{ disabled: photoBusy }"><i class="bi bi-image me-1"></i>Pumili ng litrato
                 <input type="file" accept="image/*" class="d-none" @change="onPhoto" /></label>
+              <button type="button" class="btn btn-sm btn-outline-primary" :disabled="photoBusy || online.loading || !canSearchOnline"
+                :title="canSearchOnline ? 'Maghanap ng litrato online ayon sa pangalan o barcode' : 'Ilagay muna ang pangalan'" @click="searchOnline">
+                <i class="bi bi-globe2 me-1"></i>Hanapin online</button>
               <button v-if="photoSrc" type="button" class="btn btn-sm btn-outline-danger" @click="removePhoto"><i class="bi bi-trash me-1"></i>Alisin</button>
               <template v-else>
                 <button type="button" class="btn btn-sm btn-outline-secondary" :aria-expanded="showIcons" @click="showIcons = !showIcons"><i class="bi bi-emoji-smile me-1"></i>Icon</button>
@@ -364,6 +418,26 @@ else openNew();
             </div>
             <div v-if="photoErr" class="text-danger mt-1">{{ photoErr }}</div>
             <div v-else-if="imgNearFull" class="text-warning-emphasis mt-1"><i class="bi bi-exclamation-triangle me-1"></i>Litrato: {{ imgUsage.count }} sa {{ imgUsage.limit }} na ang nagamit.</div>
+          </div>
+        </div>
+        <div v-if="online.open" class="col-12">
+          <div class="border rounded-3 p-2 small" aria-live="polite">
+            <div class="d-flex align-items-center mb-1">
+              <span class="fw-semibold">Piliin ang litrato</span>
+              <span class="text-muted ms-1">para sa "{{ form.name || onlineBarcode }}"</span>
+              <button type="button" class="btn-close btn-sm ms-auto" aria-label="Isara ang mga mungkahi" @click="online.open = false"></button>
+            </div>
+            <div v-if="online.loading" class="text-muted py-2"><span class="spinner-border spinner-border-sm me-1"></span>Naghahanap…</div>
+            <div v-else class="d-flex flex-wrap gap-2">
+              <button v-for="r in online.results" :key="r.url" type="button" class="btn btn-light p-1 suggest-opt" :disabled="!!online.picking"
+                :title="[r.title, r.source].filter(Boolean).join(' — ')" :aria-label="`Gamitin ang litrato: ${r.title || r.source}`" @click="pickOnline(r)">
+                <img :src="r.url" alt="" referrerpolicy="no-referrer" loading="lazy" class="rounded" />
+                <span v-if="online.picking === r.url" class="suggest-busy"><span class="spinner-border spinner-border-sm"></span></span>
+                <span class="d-block text-muted text-truncate suggest-src">{{ r.exact ? "Barcode" : r.source }}</span>
+              </button>
+            </div>
+            <div v-if="online.err" class="text-danger mt-1">{{ online.err }}</div>
+            <div v-else-if="!online.loading" class="text-muted mt-1">Pindutin ang litrato para gamitin. Kung walang tama, isara lang at gamitin ang Kunan o Icon.</div>
           </div>
         </div>
         <div v-if="showIcons && !photoSrc" class="col-12">
@@ -584,6 +658,10 @@ else openNew();
 .code-prev.qr { width: 64px; height: 64px; }
 .code-prev :deep(svg) { width: 100%; height: 100%; display: block; }
 .icon-picker { max-height: 240px; overflow-y: auto; }
+.suggest-opt { position: relative; width: 104px; }
+.suggest-opt img { width: 96px; height: 96px; object-fit: cover; display: block; background: #fff; }
+.suggest-busy { position: absolute; inset: 4px 4px 22px; display: flex; align-items: center; justify-content: center; background: rgba(255, 255, 255, 0.7); }
+.suggest-src { font-size: 0.7rem; }
 .icon-opt { font-size: 1.4rem; line-height: 1; padding: 6px 8px; }
 .icon-opt.active { outline: 2px solid var(--bs-primary); background: #e7f1ff; }
 </style>

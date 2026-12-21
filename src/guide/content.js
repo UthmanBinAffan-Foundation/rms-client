@@ -92,7 +92,7 @@ export const GUIDE = {
     title: "Products & Pricing", roles: "admin",
     intro: "Ang listahan ng paninda, mga unit at presyo.",
     steps: [
-      "Bagong Produkto: nasa itaas ang kailangan: litrato (Kunan o Pumili), pangalan, category, barcode (i-scan o ✨ para gumawa), presyo, at para sa bago: puhunan at stock ngayon.",
+      "Bagong Produkto: nasa itaas ang kailangan: litrato (Kunan, Pumili, o Hanapin online: hanggang 3 mungkahi ayon sa pangalan o barcode), pangalan, category, barcode (i-scan o ✨ para gumawa), presyo, at para sa bago: puhunan at stock ngayon.",
       "Iba pang detalye: SKU, brand, base unit (dito binibilang ang stock), at mas malaking unit.",
       "Units at presyo: magdagdag ng mas malaking unit (sako, case, tali), ang laman nito, presyo at barcode.",
       "Reorder point: kapag umabot dito ang stock, lalabas sa Mababang stock.",
