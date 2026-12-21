@@ -15,7 +15,7 @@ import { pesoC } from "../utils/qty.js";
 // printer (isang label kada "pahina").
 // ============================================================================
 const props = defineProps({ products: { type: Array, default: () => [] } });
-const emit = defineEmits(["close"]);
+const emit = defineEmits(["close", "printed"]);
 
 const LAYOUTS = {
   A4_3X10: { label: "A4 sticker: 3 × 10 (70 × 29.7 mm, 30 bawat sheet)", page: "A4", w: 70, h: 29.7, cols: 3, perPage: 30 },
@@ -66,7 +66,7 @@ function addProduct(p) {
   for (const r of found) if (!rows.value.some((x) => x.key === r.key)) rows.value.push(r);
 }
 props.products.forEach(addProduct);
-const title = computed(() => `I-print ang barcode / QR${props.products.length === 1 ? ` — ${props.products[0].name}` : ""}`);
+const title = computed(() => `I-print ang barcode / QR — ${props.products.length === 1 ? props.products[0].name : `${props.products.length} produkto`}`);
 // Qty agad ang naka-focus (naka-select para palitan na lang)
 onMounted(() => setTimeout(() => document.querySelector(".bl-qty")?.select(), 100));
 
@@ -130,6 +130,7 @@ function print() {
   const el = document.createElement("div");
   el.innerHTML = sheetHtml();
   printElement(el.firstElementChild, L.value.page, { margin: "0" });
+  emit("printed");
 }
 </script>
 
@@ -149,7 +150,7 @@ function print() {
                 <td class="small"><div class="fw-semibold">{{ r.name }}</div><div class="text-muted">{{ r.unit }} · {{ pesoC(r.priceC) }}</div></td>
                 <td class="small font-monospace">{{ r.code }}</td>
                 <td><input v-model="r.qty" type="number" min="0" max="600" step="1" class="form-control form-control-sm bl-qty" inputmode="numeric" :aria-label="`Ilang label ng ${r.name} (${r.unit})`" @keyup.enter="print" /></td>
-                <td><button v-if="multi" type="button" class="btn btn-sm btn-link text-danger p-0" :aria-label="`Alisin ang ${r.name}`" @click="rows.splice(i, 1)"><i class="bi bi-x-lg"></i></button></td>
+                <td><button v-if="multi || rows.length > 1" type="button" class="btn btn-sm btn-link text-danger p-0" :aria-label="`Alisin ang ${r.name}`" @click="rows.splice(i, 1)"><i class="bi bi-x-lg"></i></button></td>
               </tr>
             </tbody>
           </table>

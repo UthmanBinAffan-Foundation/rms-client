@@ -55,8 +55,42 @@ watch(() => [filters.category, filters.status], () => load(1));
 // Gawa / edit ng produkto (components/ProductFormModal.vue)
 // ---------------------------------------------------------------------------
 const modal = ref(null); // { product } (null = bago)
-// Print ng barcode / QR ng isang produkto: null = sarado; [produkto] = bukas
+// Print ng barcode / QR: null = sarado; [produkto…] = bukas
 const labels = ref(null);
+
+// Batch print: i-check ang mga produkto (naaalala kahit lumipat ng page o filter)
+const MAX_PICK = 600; // kapareho ng limit ng label kada print
+const picked = reactive(new Map()); // id → produkto
+const isPicked = (p) => picked.has(p._id);
+const togglePick = (p) => (picked.has(p._id) ? picked.delete(p._id) : picked.set(p._id, p));
+const pageAllPicked = computed(() => rows.value.length > 0 && rows.value.every(isPicked));
+const pageSomePicked = computed(() => rows.value.some(isPicked) && !pageAllPicked.value);
+function togglePage() {
+  if (pageAllPicked.value) rows.value.forEach((p) => picked.delete(p._id));
+  else rows.value.forEach((p) => picked.size < MAX_PICK && picked.set(p._id, p));
+}
+const pickingAll = ref(false);
+// Lahat ng tugma sa filter (hindi lang ang page na ito)
+async function pickAllMatching() {
+  pickingAll.value = true;
+  error.value = "";
+  try {
+    for (let p = 1; picked.size < MAX_PICK; p++) {
+      const { data } = await api.get("/products", { params: { ...filters, page: p, limit: 200 } });
+      data.rows.forEach((x) => picked.size < MAX_PICK && picked.set(x._id, x));
+      if (p * 200 >= data.total) break;
+    }
+  } catch (e) {
+    error.value = errMsg(e);
+  } finally {
+    pickingAll.value = false;
+  }
+}
+const clearPicked = () => picked.clear();
+const batchOpen = ref(false);
+const printPicked = () => { batchOpen.value = true; labels.value = [...picked.values()]; };
+function onLabelsPrinted() { if (batchOpen.value) clearPicked(); }
+function closeLabels() { labels.value = null; batchOpen.value = false; }
 const busy = ref(false);
 const openNew = () => { modal.value = { product: null }; };
 const openEdit = (p) => { modal.value = { product: p }; };
@@ -312,6 +346,13 @@ onMounted(async () => {
     </div>
 
     <div v-if="error" class="alert alert-danger small">{{ error }}</div>
+    <div v-if="f.barcodeScanning && picked.size" class="alert alert-primary py-2 small d-flex flex-wrap align-items-center gap-2">
+      <strong>{{ picked.size }} napili</strong>
+      <button type="button" class="btn btn-primary btn-sm" @click="printPicked"><i class="bi bi-upc-scan me-1"></i>I-print ang barcode / QR</button>
+      <button v-if="total > rows.length && picked.size < Math.min(total, MAX_PICK)" type="button" class="btn btn-link btn-sm p-0" :disabled="pickingAll" @click="pickAllMatching">
+        <span v-if="pickingAll" class="spinner-border spinner-border-sm me-1"></span>Piliin lahat ng {{ total }}</button>
+      <button type="button" class="btn btn-link btn-sm p-0 ms-auto" @click="clearPicked">I-deselect lahat</button>
+    </div>
     <div v-if="delNotice" class="alert alert-success small py-2 d-flex align-items-start gap-2">
       <i class="bi bi-check-circle mt-1"></i><div class="flex-grow-1">{{ delNotice }}</div>
       <button type="button" class="btn-close btn-sm" aria-label="Isara" @click="delNotice = ''"></button>
@@ -320,11 +361,19 @@ onMounted(async () => {
     <div class="card border-0 shadow-sm">
       <div class="table-responsive">
         <table class="table table-sm align-middle mb-0">
-          <thead><tr><th>Produkto</th><th>Category</th><th>Units at presyo</th><th class="text-end">Reorder</th><th>Status</th><th></th></tr></thead>
+          <thead><tr>
+            <th v-if="f.barcodeScanning" class="pick-col">
+              <input class="form-check-input" type="checkbox" :checked="pageAllPicked" :indeterminate="pageSomePicked" :disabled="!rows.length"
+                :title="pageAllPicked ? 'I-deselect lahat' : 'Piliin lahat'" :aria-label="pageAllPicked ? 'I-deselect lahat ng nasa page' : 'Piliin lahat ng nasa page para i-print ang barcode'" @change="togglePage" />
+            </th><th>Produkto</th><th>Category</th><th>Units at presyo</th><th class="text-end">Reorder</th><th>Status</th><th></th></tr></thead>
           <tbody>
-            <tr v-if="loading"><td colspan="6" class="text-center py-4"><span class="spinner-border spinner-border-sm"></span></td></tr>
-            <tr v-else-if="!rows.length"><td colspan="6" class="text-center text-muted py-4">Walang produkto. Pindutin ang "Bagong Produkto" o mag-import ng CSV.</td></tr>
-            <tr v-for="p in rows" v-else :key="p._id" :class="{ 'opacity-50': !p.active }">
+            <tr v-if="loading"><td :colspan="f.barcodeScanning ? 7 : 6" class="text-center py-4"><span class="spinner-border spinner-border-sm"></span></td></tr>
+            <tr v-else-if="!rows.length"><td :colspan="f.barcodeScanning ? 7 : 6" class="text-center text-muted py-4">Walang produkto. Pindutin ang "Bagong Produkto" o mag-import ng CSV.</td></tr>
+            <tr v-for="p in rows" v-else :key="p._id" :class="{ 'opacity-50': !p.active, 'table-primary': f.barcodeScanning && isPicked(p) }">
+              <td v-if="f.barcodeScanning" class="pick-col">
+                <input class="form-check-input" type="checkbox" :checked="isPicked(p)" :disabled="!isPicked(p) && picked.size >= MAX_PICK"
+                  :aria-label="`Piliin ang ${p.name} para i-print ang barcode`" @change="togglePick(p)" />
+              </td>
               <td>
                 <div class="d-flex align-items-center gap-2">
                 <img v-if="showImage(p)" :src="imageUrl(p.imageId)" alt="" class="row-thumb rounded border flex-shrink-0" loading="lazy" @error="markBroken(p)" />
@@ -435,7 +484,7 @@ onMounted(async () => {
       </ul>
     </AppModal>
 
-    <BarcodeLabelsModal v-if="labels" :products="labels" @close="labels = null" />
+    <BarcodeLabelsModal v-if="labels" :products="labels" @printed="onLabelsPrinted" @close="closeLabels" />
 
     <!-- Import CSV -->
     <AppModal v-if="importModal" title="Import ng Products (Excel o CSV)" icon="bi-upload" size="modal-lg" @close="importModal = false">
@@ -472,6 +521,8 @@ onMounted(async () => {
 .prod-thumb { width: 72px; height: 72px; flex: 0 0 72px; }
 .prod-emoji { font-size: 2.4rem; line-height: 1; }
 .row-thumb { width: 36px; height: 36px; object-fit: cover; }
+.pick-col { width: 34px; }
+.pick-col .form-check-input { width: 1.2em; height: 1.2em; cursor: pointer; }
 .name-clamp { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-width: 150px; max-width: 320px; }
 .more-details > summary { cursor: pointer; }
 .icon-picker { max-height: 240px; overflow-y: auto; }
