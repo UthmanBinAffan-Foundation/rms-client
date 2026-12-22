@@ -25,6 +25,7 @@ export const GUIDE = {
       "I-scan ang barcode o i-type ang pangalan ng produkto (F2), tapos Enter. O pindutin ang ▼ para pumili sa listahan.",
       "Scan: pindutin para buksan ang camera at i-scan ang barcode o QR code (Android, iPhone o laptop na may camera). Display mode sa itaas: Buttons (default) o Search bar; isang pindot lang para magpalit. Sa Buttons: pumili ng category, tapos pindutin ang produkto. Puwede pa ring mag-scan.",
       "Sa cart, piliin ang Unit, Dami at Disc ₱ kung may discount.",
+      "Ibang presyo para sa isang buyer (kung naka-ON sa Settings): i-type ang bagong Presyo sa cart. Para sa bentang iyon lang; pindutin ang ↺ para ibalik ang default.",
       "Optional: pumili ng Customer (kailangan kung Utang).",
       "Bayad (F9): ilagay ang cash na inabot, o GCash/Bank na may reference. Puwedeng pagsabayin.",
       "Tapusin ang benta (Enter), tapos I-print ang resibo o Bagong benta.",

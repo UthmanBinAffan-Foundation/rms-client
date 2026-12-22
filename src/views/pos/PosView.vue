@@ -139,7 +139,7 @@ function addProduct(p, unitCode = null, { focus = true } = {}) {
   const unit = units.find((u) => u.code === unitCode)?.code || units.find((u) => u.code === p.baseUnit.code)?.code || units[0].code;
   const same = cart.value.find((l) => l.product._id === p._id && l.unit === unit && !l.discount);
   if (same) same.qty = String(Math.round((Number(same.qty) || 0) * 1000 + 1000) / 1000);
-  else cart.value.push({ id: newKey(), product: slim(p), unit, qty: "1", discount: "" });
+  else cart.value.push({ id: newKey(), product: slim(p), unit, qty: "1", discount: "", price: "" });
   if (focus) focusSearch(); // sa button: huwag i-focus ang search (iwas keyboard sa phone)
 }
 const removeLine = (i) => cart.value.splice(i, 1);
@@ -155,8 +155,12 @@ function clearCart() {
 // Walang search box sa button layout (picker = null), kaya walang ifo-focus doon.
 const focusSearch = () => nextTick(() => picker.value?.focus());
 
+// Pagpalit ng presyo ng item (Settings → POS; naka-OFF bilang default). Blanko = default na presyo.
+const priceEdit = computed(() => !!auth.settings.posPriceEdit);
+const customPriceOf = (l) => (priceEdit.value && l.price !== undefined && l.price !== null && l.price !== "" ? l.price : undefined);
+
 const cartBody = () => ({
-  lines: cart.value.map((l) => ({ product: l.product._id, unit: l.unit, qty: l.qty, discount: l.discount || undefined })),
+  lines: cart.value.map((l) => ({ product: l.product._id, unit: l.unit, qty: l.qty, discount: l.discount || undefined, price: customPriceOf(l) })),
   discount: txnDiscount.value || undefined,
 });
 
@@ -312,7 +316,7 @@ async function saveOffline(key, payments) {
   const ref = offlineRef();
   const at = new Date().toISOString();
   const body = {
-    lines: cart.value.map((l, i) => ({ product: l.product._id, unit: l.unit, qty: l.qty, discount: l.discount || undefined, priceC: q.lines[i].priceC })),
+    lines: cart.value.map((l, i) => ({ product: l.product._id, unit: l.unit, qty: l.qty, discount: l.discount || undefined, priceC: q.lines[i].priceC, priceEdited: q.lines[i].customPrice || undefined })),
     discount: txnDiscount.value || undefined,
     payments,
     offline: { at, session: session.value._id, ref },
@@ -362,6 +366,7 @@ async function loadForEdit(id) {
     cart.value = s.lines.map((l) => ({
       id: newKey(), product: slim(prods[String(l.product)]), unit: l.unitCode,
       qty: String(l.qtyM / 1000), discount: l.discountC ? String(l.discountC / 100) : "",
+      price: priceEdit.value && l.customPrice ? String(l.priceC / 100) : "",
     }));
     txnDiscount.value = s.discountC ? String(s.discountC / 100) : "";
     customer.value = cust ? { _id: cust._id, name: cust.name, phone: cust.phone, balanceC: cust.balanceC, creditLimitC: cust.creditLimitC } : null;
@@ -494,7 +499,7 @@ onBeforeUnmount(() => {
             <div class="table-responsive mt-3">
               <table class="table table-sm align-middle mb-0 cart-table">
                 <thead class="small text-muted">
-                  <tr><th>Produkto</th><th style="width: 130px">Unit</th><th style="width: 110px">Dami</th><th class="text-end">Presyo</th><th style="width: 95px">Disc ₱</th><th class="text-end">Total</th><th></th></tr>
+                  <tr><th>Produkto</th><th style="width: 130px">Unit</th><th style="width: 110px">Dami</th><th class="text-end" :style="priceEdit ? 'width: 115px' : ''">Presyo</th><th style="width: 95px">Disc ₱</th><th class="text-end">Total</th><th></th></tr>
                 </thead>
                 <tbody>
                   <tr v-if="!cart.length"><td colspan="7" class="c-empty text-center text-muted py-5"><i class="bi bi-upc-scan fs-3 d-block mb-1"></i>Walang laman. {{ buttonsLayout ? "Mag-scan o pumindot ng produkto." : "Mag-scan o mag-search ng produkto." }}</td></tr>
@@ -504,7 +509,7 @@ onBeforeUnmount(() => {
                       <div v-if="ql(i)?.wholesale" class="small text-success"><i class="bi bi-tags me-1"></i>Wholesale na presyo</div>
                     </td>
                     <td class="c-unit" data-label="Unit">
-                      <select v-model="l.unit" class="form-select form-select-sm" :aria-label="`Unit ng ${l.product.name}`">
+                      <select v-model="l.unit" class="form-select form-select-sm" @change="l.price = ''" :aria-label="`Unit ng ${l.product.name}`">
                         <option v-for="u in sellUnits(l.product)" :key="u.code" :value="u.code">{{ u.label || u.code }}</option>
                       </select>
                     </td>
@@ -515,7 +520,15 @@ onBeforeUnmount(() => {
                       />
                       <div v-if="unitOf(l)?.factorM > 1000" class="small text-muted">= {{ fmtM(Math.round((Number(l.qty) || 0) * unitOf(l).factorM)) }} {{ l.product.baseUnit.code }}</div>
                     </td>
-                    <td class="c-price text-end small" data-label="Presyo">{{ ql(i) ? pesoC(ql(i).priceC) : "—" }}</td>
+                    <td v-if="priceEdit" class="c-price edit text-end small" data-label="Presyo">
+                      <input
+                        v-model="l.price" type="number" min="0.01" step="0.01" inputmode="decimal" class="form-control form-control-sm text-end price-input"
+                        :class="{ 'border-warning fw-semibold': ql(i)?.customPrice }" :placeholder="ql(i) ? (ql(i).defaultPriceC / 100).toFixed(2) : ''"
+                        :aria-label="`Presyo ng ${l.product.name}`" title="Default na presyo ang gagamitin kapag blanko"
+                      />
+                      <button v-if="ql(i)?.customPrice" type="button" class="btn btn-link btn-sm p-0 small text-nowrap" :aria-label="`Ibalik ang default na presyo ng ${l.product.name}`" @click="l.price = ''"><i class="bi bi-arrow-counterclockwise"></i> {{ pesoC(ql(i).defaultPriceC) }}</button>
+                    </td>
+                    <td v-else class="c-price text-end small" data-label="Presyo">{{ ql(i) ? pesoC(ql(i).priceC) : "—" }}</td>
                     <td class="c-disc" data-label="Disc ₱"><input v-model="l.discount" type="number" min="0" step="0.01" class="form-control form-control-sm" placeholder="0" :aria-label="`Discount ng ${l.product.name}`" /></td>
                     <td class="c-total text-end fw-semibold text-nowrap" data-label="Total">{{ ql(i) ? pesoC(ql(i).lineTotalC) : "—" }}</td>
                     <td class="c-del text-end"><button class="btn btn-link btn-sm text-danger p-0" :aria-label="`Tanggalin ang ${l.product.name}`" @click="removeLine(i)"><i class="bi bi-x-circle"></i></button></td>
@@ -644,6 +657,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .pos-summary { position: sticky; top: 1rem; }
+.price-input::placeholder { color: var(--bs-body-color); opacity: 1; }
 .receipt-preview { max-height: 45vh; overflow-y: auto; }
 /* Mobile: naka-stack ang bawat item ng cart (pangalan sa itaas; Unit · Dami · Disc · Total sa ilalim) */
 @media (max-width: 575.98px) {
@@ -660,5 +674,7 @@ onBeforeUnmount(() => {
   .cart-table .c-total { grid-column: 4; grid-row: 2; align-self: end; }
   .cart-table .c-price { grid-column: 1 / -1; grid-row: 3; text-align: left !important; }
   .cart-table .c-price::before { display: inline !important; margin-right: 0.35rem; }
+  .cart-table .c-price.edit { display: flex; align-items: center; gap: 0.5rem; }
+  .cart-table .c-price.edit .price-input { max-width: 130px; }
 }
 </style>

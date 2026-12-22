@@ -17,7 +17,7 @@ const form = reactive({
   profile: { businessName: "", ownerName: "", address: "", contactNumber: "", messengerId: "" },
   enabledBusinessTypes: [], primaryBusinessType: "",
   features: {}, allowNegativeStock: false, enabledPaymentMethods: [],
-  cashierMaxDiscountPct: 0, creditLimitPolicy: "BLOCK", defaultCreditLimit: 5000, cashierCanPayout: false, expiryWarnDays: 30, posLayout: "BUTTONS", codeType: "BARCODE", labelMultiProduct: false,
+  cashierMaxDiscountPct: 0, creditLimitPolicy: "BLOCK", defaultCreditLimit: 5000, cashierCanPayout: false, expiryWarnDays: 30, posLayout: "BUTTONS", codeType: "BARCODE", labelMultiProduct: false, posPriceEdit: false,
   printing: { method: "BROWSER", cashDrawer: false, drawerPin: 2 },
 });
 
@@ -32,7 +32,7 @@ async function load() {
     form.primaryBusinessType = data.tenant.primaryBusinessType || "";
     form.features = { ...data.settings.features };
     form.printing = { method: "BROWSER", cashDrawer: false, drawerPin: 2, ...(data.settings.printing || {}) };
-    for (const k of ["allowNegativeStock", "enabledPaymentMethods", "cashierMaxDiscountPct", "creditLimitPolicy", "cashierCanPayout", "expiryWarnDays", "posLayout", "codeType", "labelMultiProduct"]) form[k] = data.settings[k] ?? form[k];
+    for (const k of ["allowNegativeStock", "enabledPaymentMethods", "cashierMaxDiscountPct", "creditLimitPolicy", "cashierCanPayout", "expiryWarnDays", "posLayout", "codeType", "labelMultiProduct", "posPriceEdit"]) form[k] = data.settings[k] ?? form[k];
     form.defaultCreditLimit = (data.settings.defaultCreditLimitC ?? 500000) / 100;
   } catch (e) {
     error.value = errMsg(e);
@@ -170,6 +170,11 @@ onMounted(load);
             </div>
           </div>
           <div class="form-check form-switch mt-3">
+            <input id="sPriceEdit" v-model="form.posPriceEdit" class="form-check-input" type="checkbox" aria-describedby="sPriceEditHelp" />
+            <label class="form-check-label small" for="sPriceEdit">Puwedeng palitan ang presyo ng item sa POS</label>
+            <div id="sPriceEditHelp" class="form-text mt-0">Para sa bentang iyon lang; hindi nagbabago ang presyo ng produkto. Puwede ito sa cashier kahit walang Admin PIN, at hindi sakop ng max discount. Nakatala sa Audit Log ang bawat palit.</div>
+          </div>
+          <div class="form-check form-switch mt-2">
             <input id="sLabelMulti" v-model="form.labelMultiProduct" class="form-check-input" type="checkbox" />
             <label class="form-check-label small" for="sLabelMulti">Puwedeng magsama ng ibang produkto sa iisang print ng barcode / QR</label>
           </div>

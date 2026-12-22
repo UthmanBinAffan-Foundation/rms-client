@@ -29,7 +29,7 @@ const allocate = (total, weights) => {
 };
 const fail = (message) => { throw Object.assign(new Error(message), { offline: true }); };
 
-// body: { lines: [{ product, unit, qty, discount }], discount }
+// body: { lines: [{ product, unit, qty, discount, price }], discount }  (price = pinalitang presyo, optional)
 // getProduct(id) → produkto mula sa lokal na catalog
 export const priceCartLocal = (body, getProduct, pricing, isAdmin) => {
   const raw = body?.lines || [];
@@ -44,14 +44,19 @@ export const priceCartLocal = (body, getProduct, pricing, isAdmin) => {
     const prod = enteredM * unit.factorM;
     if (prod % 1000 !== 0 || (!p.allowFraction && (prod / 1000) % 1000 !== 0)) fail(`Hindi pwedeng may fraction ang ${p.baseUnit.label} ng ${p.name}.`);
     const wholesale = !!pricing?.wholesalePricing && unit.wholesalePriceC > 0 && unit.wholesaleMinQtyM > 0 && enteredM >= unit.wholesaleMinQtyM;
-    const priceC = wholesale ? unit.wholesalePriceC : unit.priceC;
+    const defaultPriceC = wholesale ? unit.wholesalePriceC : unit.priceC;
+    const hasPrice = l.price !== undefined && l.price !== null && l.price !== "";
+    const wantedC = hasPrice ? parseScaled(l.price, 2) : defaultPriceC;
+    if (hasPrice && !(wantedC >= 1)) fail(`Invalid na halaga ng presyo ng ${p.name}.`);
+    const priceC = wantedC;
+    const customPrice = priceC !== defaultPriceC;
     const grossC = lineTotalC(priceC, enteredM);
     const discountC = parseScaled(l.discount, 2) || 0;
     if (discountC > grossC) fail(`Lampas sa halaga ang discount ng ${p.name}.`);
     return {
       product: p._id, nameSnapshot: p.name, sku: p.sku || "", baseUnit: p.baseUnit.code,
       unitCode: unit.code, unitLabel: unit.label, factorM: unit.factorM, qtyM: enteredM, baseQtyM: prod / 1000,
-      origPriceC: unit.priceC, priceC, wholesale, grossC, discountC, lineTotalC: grossC - discountC,
+      origPriceC: unit.priceC, defaultPriceC, priceC, wholesale: wholesale && !customPrice, customPrice, grossC, discountC, lineTotalC: grossC - discountC,
     };
   });
   const grossC = lines.reduce((a, l) => a + l.grossC, 0);
