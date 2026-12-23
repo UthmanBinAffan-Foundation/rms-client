@@ -5,6 +5,10 @@ import api, { API_URL } from "../services/api.js";
 const KEYS = ["token", "user", "expiresAt", "activeBranch"];
 const readJson = (k) => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch { return null; } };
 
+// Tamang hugis ng user ng Retail? Ang ibang app sa parehong address (hal. localhost:5173) ay
+// gumagamit din ng "token" at "user", kaya puwedeng user ng ibang app ang nasa localStorage.
+const isRetailUser = (u) => ["SUPER_ADMIN", "ADMIN", "CASHIER"].includes(u?.role) && Array.isArray(u.permissions);
+
 export const useAuthStore = defineStore("auth", () => {
   const token = ref(localStorage.getItem("token") || "");
   const user = ref(readJson("user"));
@@ -152,7 +156,8 @@ export const useAuthStore = defineStore("auth", () => {
     return true;
   };
 
-  if (token.value && isExpired.value) {
+  // Expired, o hindi sa Retail ang naka-save na login → mag-login ulit (hindi blangkong page)
+  if (token.value && (isExpired.value || !isRetailUser(user.value))) {
     if (impersonating.value) stopImpersonation();
     else clearSession();
   }

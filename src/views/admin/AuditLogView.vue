@@ -46,7 +46,7 @@ const LABELS = {
   active: "Active", allowFraction: "May decimal na dami", reorderPointM: "Reorder point", trackExpiry: "May expiry", icon: "Icon",
   phone: "Contact", address: "Address", notes: "Notes", creditLimitC: "Credit limit", cashierMaxDiscountPct: "Max discount ng cashier (%)",
   creditLimitPolicy: "Lampas sa credit limit", defaultCreditLimitC: "Default na credit limit", enabledPaymentMethods: "Paraan ng bayad",
-  allowNegativeStock: "Negative stock", posLayout: "POS display", codeType: "Uri ng code", labelMultiProduct: "Ibang produkto sa iisang print", posPriceEdit: "Palit ng presyo sa POS", items: "Items", cashierCanPayout: "Payout ng cashier", cashierAttendance: "Attendance ng cashier",
+  allowNegativeStock: "Negative stock", posLayout: "POS display", codeType: "Uri ng code", labelMultiProduct: "Ibang produkto sa iisang print", posPriceEdit: "Palit ng presyo sa POS", items: "Items", cashierCanPayout: "Payout ng cashier", cashierAttendance: "Attendance ng cashier", cashierExpenses: "Gastos ng cashier",
   position: "Posisyon", payType: "Paraan ng sahod", payFrequency: "Cutoff", rateType: "Uri ng rate", dailyRateC: "Daily rate", monthlyRateC: "Monthly rate", workDaysPerMonth: "Araw ng pasok kada buwan", otRate: "OT rate",
   timeIn: "Oras ng dating", otHours: "OT (oras)", netPayC: "Net", source: "Galing", balanceC: "Balanse",
   expiryWarnDays: "Babala bago mag-expire (araw)", types: "Uri ng negosyo", businessName: "Pangalan ng negosyo", ownerName: "May-ari",

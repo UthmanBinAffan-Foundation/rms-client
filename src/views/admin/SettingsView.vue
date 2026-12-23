@@ -17,7 +17,7 @@ const form = reactive({
   profile: { businessName: "", ownerName: "", address: "", contactNumber: "", messengerId: "" },
   enabledBusinessTypes: [], primaryBusinessType: "",
   features: {}, allowNegativeStock: false, enabledPaymentMethods: [],
-  cashierMaxDiscountPct: 0, creditLimitPolicy: "BLOCK", defaultCreditLimit: 5000, cashierCanPayout: false, cashierAttendance: false, expiryWarnDays: 30, posLayout: "BUTTONS", codeType: "BARCODE", labelMultiProduct: false, posPriceEdit: false,
+  cashierMaxDiscountPct: 0, creditLimitPolicy: "BLOCK", defaultCreditLimit: 5000, cashierCanPayout: false, cashierAttendance: false, cashierExpenses: false, expiryWarnDays: 30, posLayout: "BUTTONS", codeType: "BARCODE", labelMultiProduct: false, posPriceEdit: false,
   printing: { method: "BROWSER", cashDrawer: false, drawerPin: 2 },
 });
 
@@ -32,7 +32,7 @@ async function load() {
     form.primaryBusinessType = data.tenant.primaryBusinessType || "";
     form.features = { ...data.settings.features };
     form.printing = { method: "BROWSER", cashDrawer: false, drawerPin: 2, ...(data.settings.printing || {}) };
-    for (const k of ["allowNegativeStock", "enabledPaymentMethods", "cashierMaxDiscountPct", "creditLimitPolicy", "cashierCanPayout", "cashierAttendance", "expiryWarnDays", "posLayout", "codeType", "labelMultiProduct", "posPriceEdit"]) form[k] = data.settings[k] ?? form[k];
+    for (const k of ["allowNegativeStock", "enabledPaymentMethods", "cashierMaxDiscountPct", "creditLimitPolicy", "cashierCanPayout", "cashierAttendance", "cashierExpenses", "expiryWarnDays", "posLayout", "codeType", "labelMultiProduct", "posPriceEdit"]) form[k] = data.settings[k] ?? form[k];
     form.defaultCreditLimit = (data.settings.defaultCreditLimitC ?? 500000) / 100;
   } catch (e) {
     error.value = errMsg(e);
@@ -185,6 +185,10 @@ onMounted(load);
           <div class="form-check form-switch mt-2">
             <input id="sAttendance" v-model="form.cashierAttendance" class="form-check-input" type="checkbox" />
             <label class="form-check-label small" for="sAttendance">Pwedeng mag-mark ng attendance ang cashier (ngayong araw lang, hindi niya kita ang sahod)</label>
+          </div>
+          <div class="form-check form-switch mt-2">
+            <input id="sCashierExp" v-model="form.cashierExpenses" class="form-check-input" type="checkbox" />
+            <label class="form-check-label small" for="sCashierExp">Pwedeng magtala ng gastos ang cashier (cash mula sa sariling shift, ngayong araw; sariling tala lang ang kita niya)</label>
           </div>
           <div class="form-check form-switch mt-2">
             <input id="sNeg" v-model="form.allowNegativeStock" class="form-check-input" type="checkbox" />

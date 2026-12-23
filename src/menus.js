@@ -18,7 +18,7 @@ export const MAIN_MENUS = [
   { key: "stockCounts", path: "/stock-counts", icon: "bi-clipboard-check", label: "Stock Count", perm: "inventory.count" },
   { key: "transfers", path: "/transfers", icon: "bi-arrow-left-right", label: "Transfers", perm: "inventory.transfer" },
   { key: "purchases", path: "/purchasing", icon: "bi-bag-check", label: "Purchasing", perm: "purchases.manage" },
-  { key: "expenses", path: "/expenses", icon: "bi-wallet2", label: "Expenses", perm: "expenses.manage" },
+  { key: "expenses", path: "/expenses", icon: "bi-wallet2", label: "Expenses", perm: "expenses.record", cashierSetting: "cashierExpenses" },
   { key: "reports", path: "/reports", icon: "bi-bar-chart-line", label: "Reports", perm: "reports.operational.read" },
 ];
 

@@ -188,10 +188,10 @@ export const GUIDE = {
     tips: ["Cancel lang habang draft pa."],
   },
   expenses: {
-    title: "Expenses", roles: "admin",
+    title: "Expenses", roles: "all",
     intro: "Mga gastos ng tindahan (kuryente, upa, sahod…).",
     steps: ["Bagong Gastos: kategorya, halaga, paraan at payee.", "I-check ang 'Kinuha sa cash drawer' kung galing sa kaha.", "I-void kung mali, may dahilan."],
-    tips: ["Kusang lumalabas dito ang sahod na binayaran sa Salary Table o payslip. Huwag nang i-type ulit.", "Kasama ang gastos sa Profit estimate.", "Kapag galing sa drawer, kailangang bukas ang shift."],
+    tips: ["Kusang lumalabas dito ang sahod na binayaran sa Salary Table o payslip. Huwag nang i-type ulit.", "Kasama ang gastos sa Profit estimate.", "Kapag galing sa drawer, kailangang bukas ang shift.", "Cashier: kapag pinayagan ng Admin sa Settings. Cash mula sa sariling shift, ngayong araw, at sariling tala lang ang nakikita."],
   },
   attendance: {
     title: "Attendance", roles: "all",

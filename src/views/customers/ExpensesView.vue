@@ -7,14 +7,17 @@ import { businessDay } from "../../utils/phTime.js";
 import { PAYMENT_LABELS, EXPENSE_METHODS } from "../../utils/labels.js";
 import AppModal from "../../components/AppModal.vue";
 
-// Expenses (ADMIN) — kada branch. "Galing sa drawer" → bawas sa expected cash ng shift.
+// Expenses — kada branch. "Galing sa drawer" → bawas sa expected cash ng shift.
+// CASHIER (kapag pinayagan sa Settings): cash mula sa sariling shift, ngayong araw, sariling tala lang.
 const auth = useAuthStore();
+const admin = auth.can("expenses.manage");
 const today = businessDay();
 const monthStart = `${today.slice(0, 8)}01`;
 const f = reactive({ from: monthStart, to: today, category: "", status: "active" });
 const data = ref({ rows: [], total: 0, totalC: 0, byCategory: [] });
 const cats = ref([]);
 const openShifts = ref([]);
+const shiftsLoaded = ref(false);
 const loading = ref(false);
 const error = ref("");
 const modal = ref("");
@@ -43,8 +46,12 @@ watch(f, load, { deep: true });
 async function openNew() {
   Object.assign(form, { category: cats.value.find((c) => c.active)?._id || "", amount: "", method: "CASH", reference: "", fromDrawer: false, session: "", date: today, payee: "", notes: "" });
   mErr.value = "";
+  shiftsLoaded.value = false;
   modal.value = "new";
-  openShifts.value = (await api.get("/cash-sessions/open-list").catch(() => ({ data: [] }))).data;
+  openShifts.value = admin
+    ? (await api.get("/cash-sessions/open-list").catch(() => ({ data: [] }))).data
+    : [(await api.get("/cash-sessions/current").catch(() => ({ data: {} }))).data.session].filter(Boolean);
+  shiftsLoaded.value = true;
   if (openShifts.value.length) {
     form.fromDrawer = true;
     form.session = (openShifts.value.find((s) => s.cashierName === auth.username) || openShifts.value[0])._id;
@@ -99,8 +106,8 @@ onMounted(async () => { await loadCats(); await load(); });
     <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
       <h5 class="fw-bold mb-0"><i class="bi bi-wallet2 me-2"></i>Expenses</h5>
       <span class="badge text-bg-light border"><i class="bi bi-geo-alt me-1"></i>{{ auth.activeBranch?.name }}</span>
-      <button class="btn btn-outline-secondary btn-sm ms-auto" @click="modal = 'cats'; mErr = ''"><i class="bi bi-tags me-1"></i>Kategorya</button>
-      <button class="btn btn-primary btn-sm" @click="openNew"><i class="bi bi-plus-lg me-1"></i>Bagong Gastos</button>
+      <button v-if="admin" class="btn btn-outline-secondary btn-sm ms-auto" @click="modal = 'cats'; mErr = ''"><i class="bi bi-tags me-1"></i>Kategorya</button>
+      <button class="btn btn-primary btn-sm" :class="{ 'ms-auto': !admin }" @click="openNew"><i class="bi bi-plus-lg me-1"></i>Bagong Gastos</button>
     </div>
 
     <div class="row g-3">
@@ -149,7 +156,7 @@ onMounted(async () => { await loadCats(); await load(); });
       <div class="col-lg-4">
         <div class="card border-0 shadow-sm rounded-4">
           <div class="card-body p-3">
-            <div class="small text-muted">Kabuuang gastos (active)</div>
+            <div class="small text-muted">{{ admin ? "Kabuuang gastos (active)" : "Mga itinala mong gastos (active)" }}</div>
             <div class="fs-4 fw-bold text-danger mb-2">{{ pesoC(data.totalC) }}</div>
             <table class="table table-sm small mb-0">
               <tbody>
@@ -164,21 +171,25 @@ onMounted(async () => { await loadCats(); await load(); });
     <AppModal v-if="modal === 'new'" title="Bagong Gastos" icon="bi-wallet2" @close="modal = ''">
       <form id="expForm" @submit.prevent="save">
         <div class="row g-2 mb-2">
-          <div class="col-7">
+          <div :class="admin ? 'col-7' : 'col-12'">
             <label class="form-label small fw-semibold" for="xCat">Kategorya</label>
             <select id="xCat" v-model="form.category" class="form-select form-select-sm"><option v-for="c in cats.filter((x) => x.active)" :key="c._id" :value="c._id">{{ c.name }}</option></select>
           </div>
-          <div class="col-5"><label class="form-label small fw-semibold" for="xDate">Petsa</label><input id="xDate" v-model="form.date" type="date" :max="today" class="form-control form-control-sm" /></div>
+          <div v-if="admin" class="col-5"><label class="form-label small fw-semibold" for="xDate">Petsa</label><input id="xDate" v-model="form.date" type="date" :max="today" class="form-control form-control-sm" /></div>
         </div>
         <div class="row g-2 mb-2">
-          <div class="col-6"><label class="form-label small fw-semibold" for="xAmt">Halaga (₱)</label><input id="xAmt" v-model="form.amount" type="number" min="0" step="0.01" class="form-control form-control-sm" /></div>
-          <div class="col-6">
+          <div :class="admin ? 'col-6' : 'col-12'"><label class="form-label small fw-semibold" for="xAmt">Halaga (₱)</label><input id="xAmt" v-model="form.amount" type="number" min="0" step="0.01" class="form-control form-control-sm" /></div>
+          <div v-if="admin" class="col-6">
             <label class="form-label small fw-semibold" for="xMethod">Paraan</label>
             <select id="xMethod" v-model="form.method" class="form-select form-select-sm"><option v-for="m in EXPENSE_METHODS" :key="m" :value="m">{{ PAYMENT_LABELS[m] || m }}</option></select>
           </div>
         </div>
         <div v-if="form.method !== 'CASH'" class="mb-2"><label class="form-label small fw-semibold" for="xRef">Reference no.</label><input id="xRef" v-model.trim="form.reference" class="form-control form-control-sm" /></div>
-        <div v-if="form.method === 'CASH'" class="border rounded-3 p-2 mb-2">
+        <div v-if="!admin && shiftsLoaded" class="small rounded-3 p-2 mb-2" :class="openShifts.length ? 'bg-body-tertiary' : 'alert alert-warning'">
+          <template v-if="openShifts.length">Babawasin sa drawer ng shift mo · laman <strong>{{ pesoC(openShifts[0].summary?.expectedC) }}</strong></template>
+          <template v-else>Wala kang bukas na shift. <router-link to="/shift">Mag-open muna ng shift</router-link> para makapagtala ng gastos.</template>
+        </div>
+        <div v-if="admin && form.method === 'CASH'" class="border rounded-3 p-2 mb-2">
           <div class="form-check">
             <input id="xDrawer" v-model="form.fromDrawer" class="form-check-input" type="checkbox" :disabled="!openShifts.length" />
             <label class="form-check-label small" for="xDrawer">Kinuha sa cash drawer (bababa ang dapat na cash ng shift)</label>
@@ -194,7 +205,7 @@ onMounted(async () => { await loadCats(); await load(); });
       </form>
       <template #footer>
         <button class="btn btn-light btn-sm" @click="modal = ''">Kanselahin</button>
-        <button class="btn btn-primary btn-sm" type="submit" form="expForm" :disabled="busy">I-save</button>
+        <button class="btn btn-primary btn-sm" type="submit" form="expForm" :disabled="busy || (!admin && !openShifts.length)">I-save</button>
       </template>
     </AppModal>
 
