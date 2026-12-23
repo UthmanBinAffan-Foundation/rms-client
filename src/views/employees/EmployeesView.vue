@@ -41,6 +41,7 @@ function openForm(e = null) {
   modal.value = "form";
 }
 async function submit() {
+  if (busy.value) return; // dobleng pindot
   busy.value = true;
   mErr.value = "";
   try {

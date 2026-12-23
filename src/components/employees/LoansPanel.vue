@@ -47,6 +47,7 @@ const CALLS = {
   delPay: () => api.delete(`/employee-loans/${target.value._id}/payments/${targetPay.value._id}`),
 };
 async function submit() {
+  if (busy.value) return; // dobleng pindot
   mErr.value = "";
   if (modal.value === "new" && !f.employeeId) { mErr.value = "Piliin ang empleyado."; return; }
   busy.value = true;

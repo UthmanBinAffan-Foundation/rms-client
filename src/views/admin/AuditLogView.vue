@@ -51,7 +51,7 @@ const LABELS = {
   timeIn: "Oras ng dating", otHours: "OT (oras)", netPayC: "Net", source: "Galing", balanceC: "Balanse",
   expiryWarnDays: "Babala bago mag-expire (araw)", types: "Uri ng negosyo", businessName: "Pangalan ng negosyo", ownerName: "May-ari",
   contactNumber: "Contact", role: "Role", fullName: "Buong pangalan", branch: "Branch", qtyM: "Stock", saleNo: "Sale no.",
-  totalC: "Total", creditC: "Utang", amountC: "Halaga", discountC: "Discount", grossC: "Gross", method: "Paraan", reference: "Reference",
+  totalC: "Total", creditC: "Utang", amountC: "Halaga", expenseNo: "Expense no.", fromDrawer: "Galing sa drawer", discountC: "Discount", grossC: "Gross", method: "Paraan", reference: "Reference",
   approvedBy: "Approved ni", customer: "Customer", direction: "Uri", openingBalanceC: "Lumang utang", openingDate: "Petsa ng lumang utang",
   status: "Status", plan: "Plan", units: "Units", from: "Mula", to: "Hanggang", laman: "Laman", avgCostMC: "Puhunan (kada base unit)", unitCostMC: "Puhunan (kada base unit)",
 };

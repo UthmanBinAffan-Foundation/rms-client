@@ -62,6 +62,7 @@ async function saveSlip(body, pay) {
   await load();
 }
 async function run(fn) {
+  if (busy.value) return; // dobleng pindot
   busy.value = true;
   mErr.value = "";
   try { await fn(); modal.value = ""; } catch (e) { mErr.value = errMsg(e); } finally { busy.value = false; await load(); }

@@ -40,6 +40,7 @@ const hasDefaults = computed(() => props.defaults && Object.values(props.default
 const useDefaults = () => Object.assign(f, { sss: centsInput(props.defaults.sssC), philhealth: centsInput(props.defaults.philhealthC), pagibig: centsInput(props.defaults.pagibigC) });
 
 async function submit(withPay) {
+  if (busy.value) return; // dobleng pindot
   err.value = "";
   busy.value = true;
   try {

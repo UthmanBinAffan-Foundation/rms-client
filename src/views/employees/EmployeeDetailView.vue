@@ -56,6 +56,7 @@ async function open(kind, p) {
   modal.value = kind;
 }
 async function generate() {
+  if (busy.value) return; // dobleng pindot
   error.value = "";
   busy.value = true;
   try {
@@ -75,6 +76,7 @@ const CALLS = {
   delete: () => api.delete(`/payslips/${target.value._id}`),
 };
 async function submit() {
+  if (busy.value) return; // dobleng pindot
   busy.value = true;
   mErr.value = "";
   try { await CALLS[modal.value](); modal.value = ""; await Promise.all([loadPs(), loadAtt()]); } catch (e) { mErr.value = errMsg(e); } finally { busy.value = false; }

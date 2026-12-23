@@ -58,6 +58,7 @@ async function openNew() {
   }
 }
 async function save() {
+  if (busy.value) return; // dobleng pindot
   busy.value = true;
   mErr.value = "";
   try {
@@ -72,6 +73,7 @@ async function save() {
   }
 }
 async function doVoid() {
+  if (busy.value) return; // dobleng pindot
   busy.value = true;
   mErr.value = "";
   try {
@@ -138,7 +140,7 @@ onMounted(async () => { await loadCats(); await load(); });
                     <td class="text-nowrap">{{ fmtDay(r.date) }}</td>
                     <td>{{ r.expenseNo }}</td>
                     <td>{{ r.categoryName }}<div v-if="r.notes" class="text-muted">{{ r.notes }}</div></td>
-                    <td>{{ r.payee }}</td>
+                    <td class="text-break" style="min-width: 110px">{{ r.payee }}</td>
                     <td>{{ PAYMENT_LABELS[r.method] || r.method }}<span v-if="r.fromDrawer" class="badge text-bg-light border ms-1">drawer</span><div v-if="r.reference" class="text-muted">#{{ r.reference }}</div></td>
                     <td class="text-end fw-semibold" :class="{ 'text-decoration-line-through text-muted': r.status === 'VOIDED' }">{{ pesoC(r.amountC) }}</td>
                     <td class="text-end">
