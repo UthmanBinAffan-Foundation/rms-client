@@ -145,6 +145,7 @@ export const GUIDE = {
     title: "Inventory", roles: "admin",
     intro: "Stock ng aktibong branch, puhunan at halaga.",
     steps: [
+      "Mga card sa itaas: Puhunan (dami × puhunan) at Potensyal (dami × retail price) ng lahat ng stock sa branch.",
       "Opening: unang lagay ng stock, kasama ang puhunan kada unit.",
       "Mali ang puhunan? Products & Pricing → I-edit (lapis) → palitan ang Puhunan → I-save. Naka-check ang pagtama rin sa tubo ng mga naibenta na.",
       "Adjust: Dagdag o Bawas, may dahilan (nasira, nawala, nagamit…).",

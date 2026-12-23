@@ -21,6 +21,8 @@ const total = ref(0);
 const page = ref(1);
 const limit = 50;
 const totalValueC = ref(0);
+const totalSalesValueC = ref(0);
+const noPriceCount = ref(0);
 const lowCount = ref(0);
 const loading = ref(false);
 const error = ref("");
@@ -37,6 +39,8 @@ async function load(p = page.value) {
     total.value = data.total;
     page.value = data.page;
     totalValueC.value = data.totalValueC || 0;
+    totalSalesValueC.value = data.totalSalesValueC || 0;
+    noPriceCount.value = data.noPriceCount || 0;
     lowCount.value = data.lowCount || 0;
   } catch (e) {
     error.value = errMsg(e);
@@ -174,13 +178,26 @@ watch(expiryOn, (on) => on && loadExpiring()); // features galing sa refreshMe
       <router-link v-if="auth.can('inventory.count')" to="/stock-counts" class="btn btn-outline-primary btn-sm ms-auto"><i class="bi bi-clipboard-check me-1"></i>Stock Count</router-link>
     </div>
 
-    <div class="row g-3 mb-3">
-      <div v-if="showCost" class="col-6 col-md-3">
-        <div class="card border-0 shadow-sm h-100"><div class="card-body py-2">
-          <div class="small text-muted">Halaga ng stock (avg cost)</div>
-          <div class="fs-5 fw-bold">{{ pesoC(totalValueC) }}</div>
+    <!-- Halaga ng lahat ng stock sa branch (ADMIN) — hindi apektado ng search at filter -->
+    <div v-if="showCost" class="row g-3 mb-3">
+      <div class="col-12 col-md-6">
+        <div class="card border-0 shadow-sm rounded-4 h-100"><div class="card-body py-3 text-center">
+          <div class="text-muted small mb-1"><i class="bi bi-wallet2 me-1"></i>Total Acquired Value (Puhunan)</div>
+          <div class="fw-bold fs-4 text-primary text-break">{{ pesoC(totalValueC) }}</div>
+          <div class="text-muted value-hint">Qty × Acquired Cost (lahat ng items)</div>
         </div></div>
       </div>
+      <div class="col-12 col-md-6">
+        <div class="card border-0 shadow-sm rounded-4 h-100"><div class="card-body py-3 text-center">
+          <div class="text-muted small mb-1"><i class="bi bi-graph-up-arrow me-1"></i>Total Sales Value (Potensyal)</div>
+          <div class="fw-bold fs-4 text-success text-break">{{ pesoC(totalSalesValueC) }}</div>
+          <div class="text-muted value-hint">Qty × Sales Value (lahat ng items)</div>
+          <div v-if="noPriceCount" class="text-danger value-hint">{{ noPriceCount }} item na may stock ang walang presyo, hindi kasama</div>
+        </div></div>
+      </div>
+    </div>
+
+    <div class="row g-3 mb-3">
       <div v-if="expiryOn" class="col-6 col-md-3">
         <button class="card border-0 shadow-sm h-100 w-100 text-start" :class="exp.expired ? 'bg-danger-subtle' : ''" @click="expiring = true">
           <div class="card-body py-2">
@@ -385,3 +402,7 @@ watch(expiryOn, (on) => on && loadExpiring()); // features galing sa refreshMe
     </AppModal>
   </div>
 </template>
+
+<style scoped>
+.value-hint { font-size: 0.7rem; }
+</style>
