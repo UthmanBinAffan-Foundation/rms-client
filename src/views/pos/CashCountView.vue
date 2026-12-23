@@ -71,8 +71,8 @@ async function pick() {
 onMounted(load);
 
 const sum = computed(() => shift.value?.summary || {});
-const cashIn = computed(() => (sum.value.cashSalesC || 0) + (sum.value.cashCollectionsC || 0) + (sum.value.cashInC || 0));
-const cashOut = computed(() => (sum.value.cashRefundsC || 0) + (sum.value.cashOutC || 0) + (sum.value.payoutsC || 0) + (sum.value.expensesC || 0));
+const cashIn = computed(() => (sum.value.cashSalesC || 0) + (sum.value.cashCollectionsC || 0) + (sum.value.cashInC || 0) + (sum.value.employeeInC || 0));
+const cashOut = computed(() => (sum.value.cashRefundsC || 0) + (sum.value.cashOutC || 0) + (sum.value.payoutsC || 0) + (sum.value.expensesC || 0) + (sum.value.employeeOutC || 0));
 const expected = computed(() => sum.value.expectedC || 0);
 const fromDenoms = computed(() => (shift.value?.denoms || []).reduce((t, v) => t + v * (Number(form.qty[v]) || 0), 0));
 const counted = computed(() => {
@@ -215,8 +215,8 @@ const badge = (c) => (c.varianceC === 0 ? ["success", "Tugma"] : c.varianceC < 0
             <table class="table table-sm small mb-2">
               <tbody>
                 <tr><td>Panimulang pera</td><td class="text-end">{{ pesoC(shift.openingFloatC) }}</td></tr>
-                <tr><td>+ Cash na pumasok <div class="text-muted sub">benta {{ pesoC(sum.cashSalesC) }} · bayad sa utang {{ pesoC(sum.cashCollectionsC) }} · cash in {{ pesoC(sum.cashInC) }}</div></td><td class="text-end text-success">{{ pesoC(cashIn) }}</td></tr>
-                <tr><td>− Cash na lumabas <div class="text-muted sub">refund {{ pesoC(sum.cashRefundsC) }} · cash out {{ pesoC(sum.cashOutC) }} · payout {{ pesoC(sum.payoutsC) }} · gastos {{ pesoC(sum.expensesC) }}</div></td><td class="text-end text-danger">{{ pesoC(cashOut) }}</td></tr>
+                <tr><td>+ Cash na pumasok <div class="text-muted sub">benta {{ pesoC(sum.cashSalesC) }} · bayad sa utang {{ pesoC(sum.cashCollectionsC) }} · cash in {{ pesoC(sum.cashInC) }}<template v-if="sum.employeeInC"> · bayad sa bale {{ pesoC(sum.employeeInC) }}</template></div></td><td class="text-end text-success">{{ pesoC(cashIn) }}</td></tr>
+                <tr><td>− Cash na lumabas <div class="text-muted sub">refund {{ pesoC(sum.cashRefundsC) }} · cash out {{ pesoC(sum.cashOutC) }} · payout {{ pesoC(sum.payoutsC) }} · gastos {{ pesoC(sum.expensesC) }}<template v-if="sum.employeeOutC"> · sahod / bale {{ pesoC(sum.employeeOutC) }}</template></div></td><td class="text-end text-danger">{{ pesoC(cashOut) }}</td></tr>
                 <tr class="fw-bold"><td>= Dapat na laman</td><td class="text-end">{{ pesoC(expected) }}</td></tr>
                 <tr class="fw-bold"><td>Nabilang</td><td class="text-end">{{ counted === null ? "—" : pesoC(counted) }}</td></tr>
               </tbody>

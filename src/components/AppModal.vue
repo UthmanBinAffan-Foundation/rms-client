@@ -17,7 +17,7 @@ onMounted(() => { if (root.value && !root.value.contains(document.activeElement)
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" :class="size">
       <div class="modal-content border-0 rounded-4 shadow-lg">
         <div class="modal-header bg-light border-bottom-0 py-2 px-3">
-          <h6 class="modal-title fw-bold text-primary">
+          <h6 class="modal-title fw-bold text-primary text-break" style="min-width: 0">
             <i v-if="icon" :class="['bi', icon, 'me-2']"></i>{{ title }}
           </h6>
           <button type="button" class="btn-close small" aria-label="Isara" @click="emit('close')"></button>

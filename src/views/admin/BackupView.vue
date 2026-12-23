@@ -17,6 +17,8 @@ const RECORDS = [
   ["saleItems", "Detalye ng Benta", "bi-list-ul"],
   ["utang", "Utang at Bayad", "bi-journal-minus"],
   ["expenses", "Expenses", "bi-wallet2"],
+  ["attendance", "Attendance", "bi-person-check"],
+  ["salaries", "Sahod at Payslip", "bi-table"],
   ["shifts", "Cash Shifts", "bi-cash-coin"],
   ["purchases", "Purchases", "bi-bag-check"],
   ["movements", "Galaw ng Stock", "bi-arrow-left-right"],
@@ -24,6 +26,8 @@ const RECORDS = [
   ["products", "Products at Presyo", "bi-tags", true],
   ["inventory", "Inventory", "bi-box-seam", true],
   ["suppliers", "Suppliers", "bi-truck", true],
+  ["employees", "Employees", "bi-people", true],
+  ["loans", "Bale ng Empleyado", "bi-cash-stack", true],
 ];
 const REPORTS = [
   ["daily", "Daily Summary", "bi-calendar-day"],

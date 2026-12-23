@@ -27,6 +27,11 @@ const routes = [
       // Wala nang hiwalay na page: buksan ang utang history sa Customers page
       { path: "customers/:id", redirect: (to) => ({ path: "/customers", query: { c: to.params.id, view: "utang" } }) },
       { path: "expenses", name: "expenses", component: () => import("../views/customers/ExpensesView.vue"), meta: { menu: "expenses" } },
+      { path: "attendance", name: "attendance", component: () => import("../views/employees/AttendanceView.vue"), meta: { menu: "attendance" } },
+      { path: "employees", name: "employees", component: () => import("../views/employees/EmployeesView.vue"), meta: { menu: "employees" } },
+      { path: "employees/:id", name: "employee", component: () => import("../views/employees/EmployeeDetailView.vue"), meta: { menu: "employees" } },
+      { path: "salary", name: "salary", component: () => import("../views/employees/SalaryView.vue"), meta: { menu: "salary" } },
+      { path: "loans", name: "loans", component: () => import("../views/employees/LoansView.vue"), meta: { menu: "loans" } },
       { path: "reports", name: "reports", component: () => import("../views/reports/ReportsView.vue"), meta: { menu: "reports" } },
       { path: "products", name: "products", component: () => import("../views/inventory/ProductsView.vue"), meta: { menu: "products" } },
       { path: "inventory", name: "inventory", component: () => import("../views/inventory/InventoryView.vue"), meta: { menu: "inventory" } },

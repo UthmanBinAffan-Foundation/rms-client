@@ -191,7 +191,31 @@ export const GUIDE = {
     title: "Expenses", roles: "admin",
     intro: "Mga gastos ng tindahan (kuryente, upa, sahod…).",
     steps: ["Bagong Gastos: kategorya, halaga, paraan at payee.", "I-check ang 'Kinuha sa cash drawer' kung galing sa kaha.", "I-void kung mali, may dahilan."],
-    tips: ["Kasama ang gastos sa Profit estimate.", "Kapag galing sa drawer, kailangang bukas ang shift."],
+    tips: ["Kusang lumalabas dito ang sahod na binayaran sa Salary Table o payslip. Huwag nang i-type ulit.", "Kasama ang gastos sa Profit estimate.", "Kapag galing sa drawer, kailangang bukas ang shift."],
+  },
+  attendance: {
+    title: "Attendance", roles: "all",
+    intro: "Markahan ang pasok ng mga empleyado kada araw. Dito nanggagaling ang sahod.",
+    steps: ["Pindutin ang Present, Late, Half day, OT, Absent o Rest day sa bawat empleyado.", "Late: ilagay muna ang oras ng dating. OT: ilagay muna ang bilang ng oras.", "'Present ang natitira' para sabay-sabay ang hindi pa na-mark."],
+    tips: ["May lock kapag kasama na ang araw sa sahod o payslip.", "Cashier: ngayong araw lang, kapag pinayagan ng Admin sa Settings."],
+  },
+  employees: {
+    title: "Employees", roles: "admin",
+    intro: "Listahan ng empleyado, rate, at buod ng sahod at bale.",
+    steps: ["Bagong Empleyado: pangalan, posisyon at rate.", "Paano binabayaran: Araw-araw (Salary Table) o May payslip (lingguhan, kinsenas, buwanan).", "Pindutin ang pangalan para sa attendance, payslip at bale niya.", "Payslip: piliin ang Mula at Hanggang, Gumawa ng payslip, i-edit ang dagdag at bawas, saka Bayaran."],
+    tips: ["Ang bagong rate ay para sa mga susunod na ima-mark na araw.", "Hindi kailangan ng login ang empleyado."],
+  },
+  salary: {
+    title: "Salary Table", roles: "admin",
+    intro: "Sahod ng araw ng mga araw-araw ang bayad.",
+    steps: ["I-mark muna ang attendance ng araw.", "Bayaran: ilagay ang bonus, allowance, cash advance o bawas kung mayroon.", "Piliin kung sa Cash drawer o sa Owner galing ang pera.", "Bayaran lahat kung pare-pareho ang pinagkunan."],
+    tips: ["Kusang naitatala ang sahod sa Expenses, kaya kasama sa Net profit.", "Ang cash advance ay nagiging bale. Hindi ito gastos.", "Ang kinaltas na SSS, PhilHealth at Pag-IBIG ay ilagay sa Expenses kapag inihulog na."],
+  },
+  loans: {
+    title: "Loans & Advances", roles: "admin",
+    intro: "Bale at cash advance ng mga empleyado.",
+    steps: ["Bagong Bale: empleyado, halaga, at kung sa Cash drawer o Owner galing.", "Bayad: kung cash ang ibinayad ng empleyado.", "Para ikaltas sa sahod, piliin ang bale sa Salary Table o sa Edit ng payslip."],
+    tips: ["Pautang ang bale, hindi gastos.", "Kapag may bayad na, i-delete muna ang mga bayad bago ang bale."],
   },
   reports: {
     title: "Reports", roles: "admin",

@@ -135,7 +135,8 @@ onMounted(async () => { await loadCats(); await load(); });
                     <td>{{ PAYMENT_LABELS[r.method] || r.method }}<span v-if="r.fromDrawer" class="badge text-bg-light border ms-1">drawer</span><div v-if="r.reference" class="text-muted">#{{ r.reference }}</div></td>
                     <td class="text-end fw-semibold" :class="{ 'text-decoration-line-through text-muted': r.status === 'VOIDED' }">{{ pesoC(r.amountC) }}</td>
                     <td class="text-end">
-                      <button v-if="r.status === 'ACTIVE'" class="btn btn-link btn-sm text-danger p-0" :aria-label="`I-void ang ${r.expenseNo}`" @click="voidForm.row = r; voidForm.reason = ''; mErr = ''; modal = 'void'"><i class="bi bi-x-circle"></i></button>
+                      <button v-if="r.status === 'ACTIVE' && !r.payslip" class="btn btn-link btn-sm text-danger p-0" :aria-label="`I-void ang ${r.expenseNo}`" @click="voidForm.row = r; voidForm.reason = ''; mErr = ''; modal = 'void'"><i class="bi bi-x-circle"></i></button>
+                      <span v-else-if="r.status === 'ACTIVE'" class="badge text-bg-light border" title="Galing sa Salary Table o payslip. Doon ito ibinabalik.">sahod</span>
                       <span v-else class="text-muted" :title="r.voidReason">void</span>
                     </td>
                   </tr>

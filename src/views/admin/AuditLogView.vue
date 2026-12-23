@@ -15,7 +15,7 @@ const fmt = (d) => new Date(d).toLocaleString("en-PH", { timeZone: "Asia/Manila"
 
 const TYPES = [
   ["", "Lahat"], ["Product", "Produkto at stock"], ["Sale", "Benta"], ["Customer", "Customer"], ["StockCount", "Bilang ng stock"],
-  ["Expense", "Gastos"], ["CashSession", "Shift"], ["Settings", "Settings"], ["User", "User"], ["Branch", "Branch"],
+  ["Expense", "Gastos"], ["Employee", "Empleyado at sahod"], ["CashSession", "Shift"], ["Settings", "Settings"], ["User", "User"], ["Branch", "Branch"],
   ["Category", "Category"], ["Supplier", "Supplier"],
 ];
 
@@ -34,6 +34,9 @@ const ACTIONS = {
   BRANCH_CREATED: "Bagong branch", BRANCH_UPDATED: "Binago ang branch", CATEGORY_CREATED: "Bagong category", CATEGORY_UPDATED: "Binago ang category",
   SUPPLIER_CREATED: "Bagong supplier", SUPPLIER_UPDATED: "Binago ang supplier",
   EXPENSE_CREATED: "Bagong gastos", EXPENSE_VOIDED: "Void ng gastos", CASH_SESSION_OPENED: "Bukas ng shift", CASH_SESSION_CLOSED: "Sara ng shift", CASH_COUNTED: "Bilang ng kaha",
+  EMPLOYEE_CREATED: "Bagong empleyado", EMPLOYEE_UPDATED: "Binago ang empleyado", EMPLOYEE_DELETED: "Na-delete ang empleyado", EMPLOYEE_DEACTIVATED: "Ginawang inactive ang empleyado",
+  ATTENDANCE_CHANGED: "Binago ang attendance", ATTENDANCE_CLEARED: "Binura ang attendance", SALARY_PAID: "Bayad ng sahod", SALARY_UNPAID: "Ibinalik sa hindi pa bayad ang sahod",
+  PAYSLIP_CREATED: "Bagong payslip", PAYSLIP_DELETED: "Na-delete ang payslip", LOAN_GIVEN: "Bale", LOAN_PAYMENT: "Bayad sa bale", LOAN_PAYMENT_DELETED: "Na-delete ang bayad sa bale", LOAN_DELETED: "Na-delete ang bale",
   BACKUP_DOWNLOADED: "Nag-download ng backup",
 };
 
@@ -43,7 +46,9 @@ const LABELS = {
   active: "Active", allowFraction: "May decimal na dami", reorderPointM: "Reorder point", trackExpiry: "May expiry", icon: "Icon",
   phone: "Contact", address: "Address", notes: "Notes", creditLimitC: "Credit limit", cashierMaxDiscountPct: "Max discount ng cashier (%)",
   creditLimitPolicy: "Lampas sa credit limit", defaultCreditLimitC: "Default na credit limit", enabledPaymentMethods: "Paraan ng bayad",
-  allowNegativeStock: "Negative stock", posLayout: "POS display", codeType: "Uri ng code", labelMultiProduct: "Ibang produkto sa iisang print", posPriceEdit: "Palit ng presyo sa POS", items: "Items", cashierCanPayout: "Payout ng cashier",
+  allowNegativeStock: "Negative stock", posLayout: "POS display", codeType: "Uri ng code", labelMultiProduct: "Ibang produkto sa iisang print", posPriceEdit: "Palit ng presyo sa POS", items: "Items", cashierCanPayout: "Payout ng cashier", cashierAttendance: "Attendance ng cashier",
+  position: "Posisyon", payType: "Paraan ng sahod", payFrequency: "Cutoff", rateType: "Uri ng rate", dailyRateC: "Daily rate", monthlyRateC: "Monthly rate", workDaysPerMonth: "Araw ng pasok kada buwan", otRate: "OT rate",
+  timeIn: "Oras ng dating", otHours: "OT (oras)", netPayC: "Net", source: "Galing", balanceC: "Balanse",
   expiryWarnDays: "Babala bago mag-expire (araw)", types: "Uri ng negosyo", businessName: "Pangalan ng negosyo", ownerName: "May-ari",
   contactNumber: "Contact", role: "Role", fullName: "Buong pangalan", branch: "Branch", qtyM: "Stock", saleNo: "Sale no.",
   totalC: "Total", creditC: "Utang", amountC: "Halaga", discountC: "Discount", grossC: "Gross", method: "Paraan", reference: "Reference",

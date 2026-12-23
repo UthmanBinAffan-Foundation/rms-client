@@ -35,6 +35,6 @@ export const SALE_STATUS = {
   REFUNDED: ["Refunded", "text-bg-secondary"],
   VOIDED: ["Voided", "text-bg-danger"],
 };
-export const CASH_MOVEMENT_LABELS = { CASH_IN: "Cash In", CASH_OUT: "Cash Out / Remit", PAYOUT: "Payout (gastos)", EXPENSE: "Expense", EXPENSE_VOID: "Void ng expense" };
+export const CASH_MOVEMENT_LABELS = { CASH_IN: "Cash In", CASH_OUT: "Cash Out / Remit", PAYOUT: "Payout (gastos)", EXPENSE: "Expense", EXPENSE_VOID: "Void ng expense", EMPLOYEE_OUT: "Sahod / bale (labas)", EMPLOYEE_IN: "Sahod / bale (pasok)" };
 export const LEDGER_LABELS = { CHARGE: "Utang (benta)", PAYMENT: "Bayad", REFUND: "Refund / void", ADJUSTMENT: "Adjustment" };
 export const EXPENSE_METHODS = ["CASH", "GCASH", "BANK_TRANSFER", "CARD", "OTHER"];

@@ -93,6 +93,8 @@ const printReport = () => printElement(reportEl.value, 58);
               <tr><td>− Cash out / remit</td><td class="text-end">{{ pesoC(s.cashOutC) }}</td></tr>
               <tr><td>− Payouts</td><td class="text-end">{{ pesoC(s.payoutsC) }}</td></tr>
               <tr v-if="s.expensesC"><td>− Expenses (galing sa drawer)</td><td class="text-end">{{ pesoC(s.expensesC) }}</td></tr>
+              <tr v-if="s.employeeOutC"><td>− Sahod at bale</td><td class="text-end">{{ pesoC(s.employeeOutC) }}</td></tr>
+              <tr v-if="s.employeeInC"><td>+ Bayad sa bale / ibinalik na sahod</td><td class="text-end">{{ pesoC(s.employeeInC) }}</td></tr>
               <tr class="fw-bold"><td>Dapat na cash sa drawer</td><td class="text-end">{{ pesoC(s.expectedC) }}</td></tr>
               <template v-if="!isOpen">
                 <tr><td>Nabilang</td><td class="text-end">{{ pesoC(shift.countedC) }}</td></tr>
@@ -123,7 +125,7 @@ const printReport = () => printElement(reportEl.value, 58);
           <li v-if="!shift.movements?.length" class="list-group-item text-muted px-0">Wala pa.</li>
           <li v-for="m in shift.movements" :key="m._id" class="list-group-item px-0 d-flex justify-content-between">
             <span><span class="fw-semibold">{{ CASH_MOVEMENT_LABELS[m.type] }}</span> · {{ m.reason }} <span class="text-muted">({{ m.createdByName }})</span></span>
-            <span :class="['CASH_IN', 'EXPENSE_VOID'].includes(m.type) ? 'text-success' : 'text-danger'">{{ ['CASH_IN', 'EXPENSE_VOID'].includes(m.type) ? "+" : "−" }}{{ pesoC(m.amountC) }}</span>
+            <span :class="['CASH_IN', 'EXPENSE_VOID', 'EMPLOYEE_IN'].includes(m.type) ? 'text-success' : 'text-danger'">{{ ['CASH_IN', 'EXPENSE_VOID', 'EMPLOYEE_IN'].includes(m.type) ? "+" : "−" }}{{ pesoC(m.amountC) }}</span>
           </li>
         </ul>
 

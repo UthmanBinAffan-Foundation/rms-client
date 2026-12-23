@@ -2,13 +2,14 @@
 import { computed } from "vue";
 import { useRoute } from "vue-router";
 import { useAuthStore } from "../stores/auth.js";
-import { MAIN_MENUS, ADMIN_MENUS } from "../menus.js";
+import { MAIN_MENUS, STAFF_MENUS, ADMIN_MENUS } from "../menus.js";
 
 const route = useRoute();
 const auth = useAuthStore();
 
 const mainMenus = computed(() => MAIN_MENUS.filter(auth.canSeeMenu));
-const adminMenus = computed(() => ADMIN_MENUS.filter(auth.canSeeMenu));
+// Mga grupo sa ibaba ng pangunahing menu (nakatago kapag walang laman)
+const groups = computed(() => [["Empleyado", STAFF_MENUS], ["Admin", ADMIN_MENUS]].map(([label, menus]) => ({ label, menus: menus.filter(auth.canSeeMenu) })).filter((g) => g.menus.length));
 const isActive = (path) => route.path === path || route.path.startsWith(path + "/");
 </script>
 
@@ -28,9 +29,9 @@ const isActive = (path) => route.path === path || route.path.startsWith(path + "
       </router-link>
     </template>
 
-    <template v-if="adminMenus.length">
-      <div class="px-3 py-1 mt-2"><small class="text-white opacity-50 text-uppercase menu-heading">Admin</small></div>
-      <router-link v-for="menu in adminMenus" :key="menu.path" :to="menu.path"
+    <template v-for="g in groups" :key="g.label">
+      <div class="px-3 py-1 mt-2"><small class="text-white opacity-50 text-uppercase menu-heading">{{ g.label }}</small></div>
+      <router-link v-for="menu in g.menus" :key="menu.path" :to="menu.path"
         class="d-flex align-items-center gap-2 px-3 py-2 mx-2 text-white text-decoration-none sidebar-link"
         :class="{ 'active-link': isActive(menu.path) }">
         <i :class="['bi', menu.icon]"></i><span class="small">{{ menu.label }}</span>

@@ -2,6 +2,7 @@
 // Mga menu ng sidebar — isang lugar para sa display at route guard.
 //   perm:    permission code (galing sa backend permissions.js) na kailangan
 //   feature: feature toggle sa Settings na kailangang naka-ON
+//   cashierSetting: setting na kailangang naka-ON para makita ng CASHIER
 //   soon:    para sa susunod na phase (naka-disable, may label na "Soon")
 // ============================================================================
 
@@ -21,6 +22,13 @@ export const MAIN_MENUS = [
   { key: "reports", path: "/reports", icon: "bi-bar-chart-line", label: "Reports", perm: "reports.operational.read" },
 ];
 
+export const STAFF_MENUS = [
+  { key: "attendance", path: "/attendance", icon: "bi-person-check", label: "Attendance", perm: "attendance.mark", cashierSetting: "cashierAttendance" },
+  { key: "employees", path: "/employees", icon: "bi-people", label: "Employees", perm: "employees.manage" },
+  { key: "salary", path: "/salary", icon: "bi-table", label: "Salary Table", perm: "employees.manage" },
+  { key: "loans", path: "/loans", icon: "bi-cash-stack", label: "Loans & Advances", perm: "employees.manage" },
+];
+
 export const ADMIN_MENUS = [
   { key: "branches", path: "/branches", icon: "bi-shop", label: "Branches", perm: "branches.manage" },
   { key: "users", path: "/users", icon: "bi-person-gear", label: "Manage Users", perm: "users.manage" },
@@ -30,5 +38,5 @@ export const ADMIN_MENUS = [
   { key: "billing", path: "/billing", icon: "bi-credit-card", label: "Billing", perm: "billing.manage" },
 ];
 
-export const ALL_MENUS = [...MAIN_MENUS, ...ADMIN_MENUS];
+export const ALL_MENUS = [...MAIN_MENUS, ...STAFF_MENUS, ...ADMIN_MENUS];
 export const menuForRoute = (path, key) => ALL_MENUS.find((m) => m.path === path) || ALL_MENUS.find((m) => m.key === key);

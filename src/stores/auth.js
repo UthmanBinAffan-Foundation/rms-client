@@ -63,6 +63,7 @@ export const useAuthStore = defineStore("auth", () => {
     if (!menu) return false;
     if (billingLocked.value) return menu.key === "billing"; // cashier: makikita ang status (ADMIN lang ang magbabayad)
     if (menu.feature && !features.value[menu.feature]) return false;
+    if (menu.cashierSetting && isCashier.value && !settings.value[menu.cashierSetting]) return false;
     if (menu.perm) return can(menu.perm);
     return true;
   };
