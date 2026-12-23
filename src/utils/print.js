@@ -1,3 +1,10 @@
+// Android ba ang device? Ang tablet na naka-"Desktop site" ang Chrome ay nagpapakilalang
+// Linux PC, kaya tinitingnan din kung may touch screen.
+export const isAndroid = () => {
+  const ua = navigator.userAgent || "";
+  return /Android/i.test(ua) || (/X11; Linux/i.test(ua) && navigator.maxTouchPoints > 1);
+};
+
 // I-print ang isang element lang (hal. resibo). Kinokopya sa nakatagong iframe para
 // hindi masama ang buong page, at para tama ang lapad ng thermal paper.
 //   widthMm: numero (thermal, hal. 58) o string ng @page size (hal. "A4 landscape", "40mm 30mm")
@@ -5,7 +12,7 @@
 export function printElement(el, widthMm = 58, { margin } = {}) {
   if (!el) return;
   const m = margin ?? (typeof widthMm === "number" ? "0" : "12mm");
-  if (/Android/i.test(navigator.userAgent || "")) return printInPage(el, widthMm, m);
+  if (isAndroid()) return printInPage(el, widthMm, m);
   const iframe = document.createElement("iframe");
   iframe.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0";
   document.body.appendChild(iframe);

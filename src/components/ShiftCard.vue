@@ -6,6 +6,7 @@ import { useAuthStore } from "../stores/auth.js";
 import { pesoC } from "../utils/qty.js";
 import { PAYMENT_LABELS, CASH_MOVEMENT_LABELS } from "../utils/labels.js";
 import { printElement } from "../utils/print.js";
+import CashDrawerButton from "./CashDrawerButton.vue";
 
 // Detalye ng isang shift: kabuuan, galaw ng pera, cash in/out, at pagsara (bilang ng cash).
 const props = defineProps({
@@ -113,7 +114,8 @@ const printReport = () => printElement(reportEl.value, 58);
             </tbody>
           </table>
         </div>
-        <div class="d-flex gap-2">
+        <div class="d-flex flex-wrap gap-2">
+          <CashDrawerButton v-if="isOpen" reason="Cash Shift" />
           <router-link :to="{ path: '/sales', query: { session: shift._id } }" class="btn btn-outline-secondary btn-sm"><i class="bi bi-receipt-cutoff me-1"></i>Mga benta</router-link>
           <button class="btn btn-outline-secondary btn-sm" @click="printReport"><i class="bi bi-printer me-1"></i>I-print</button>
         </div>

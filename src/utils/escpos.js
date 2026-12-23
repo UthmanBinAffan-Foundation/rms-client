@@ -59,8 +59,9 @@ export class EscPos {
   rule() { return this.line("-".repeat(this.cols)); }
   feed(n = 3) { return this.raw(ESC, 0x64, n); }
   cut() { return this.raw(GS, 0x56, 0x42, 0x00); } // partial cut (walang epekto kung walang cutter)
-  // Buksan ang cash drawer: ESC p m t1 t2 — m=0 (pin 2) o 1 (pin 5)
-  drawer(pin = 2) { return this.raw(ESC, 0x70, pin === 5 ? 1 : 0, 0x19, 0xfa); }
+  // Buksan ang cash drawer: ESC p m t1 t2 — m=0 (pin 2) o 1 (pin 5); 100ms na pulse, 240ms na pagitan.
+  // Mas mababa sa 128 ang lahat ng byte (gaya ng LPG app) para ligtas sa pagdaan sa RawBT.
+  drawer(pin = 2) { return this.raw(ESC, 0x70, pin === 5 ? 1 : 0, 0x32, 0x78); }
   toBase64() {
     let bin = "";
     for (const b of this.bytes) bin += String.fromCharCode(b & 0xff);

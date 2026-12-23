@@ -1,13 +1,13 @@
 <script setup>
 import { ref, computed, watch } from "vue";
 import { useAuthStore } from "../stores/auth.js";
-import { isAndroid, rawbtOffOnDevice, setRawbtOffOnDevice, sendToRawBT, RAWBT_PLAY_URL } from "../utils/printer.js";
-import { testEscPos, drawerEscPos } from "../utils/escpos.js";
+import { isAndroid, rawbtOffOnDevice, setRawbtOffOnDevice, sendToRawBT, openDrawer, RAWBT_PLAY_URL } from "../utils/printer.js";
+import { testEscPos } from "../utils/escpos.js";
 
 // ============================================================================
 // Settings → Printer: browser print o RawBT (Android + Bluetooth thermal printer),
 // may gabay sa pag-setup (install → ikonekta ang printer → test print), at
-// cash drawer na nakakabit sa printer. Sine-save kasama ng "I-save ang Settings".
+// cash drawer na nakakabit sa printer (RawBT o USB). Sine-save kasama ng "I-save ang Settings".
 // ============================================================================
 const model = defineModel({ type: Object, required: true }); // { method, cashDrawer, drawerPin }
 const auth = useAuthStore();
@@ -17,18 +17,15 @@ const testWidth = ref(auth.activeBranch?.receiptWidth || 58);
 const step = ref(1);
 const rawbt = computed(() => model.value.method === "RAWBT");
 
-// Browser print → walang paraan para buksan ang drawer
-watch(() => model.value.method, (m) => { if (m !== "RAWBT") model.value.cashDrawer = false; });
 watch(deviceOff, (v) => setRawbtOffOnDevice(v));
 
 const testPrint = () => sendToRawBT(testEscPos({ width: testWidth.value, businessName: auth.businessName, drawer: null }));
-const testDrawer = () => sendToRawBT(drawerEscPos(model.value.drawerPin));
+const testDrawer = () => openDrawer(auth, { reason: "Test mula sa Settings", pin: model.value.drawerPin, method: model.value.method });
 
 const STEPS = [
   { n: 1, t: "I-install ang RawBT" },
   { n: 2, t: "Ikonekta ang printer" },
   { n: 3, t: "Test print" },
-  { n: 4, t: "Cash drawer" },
 ];
 </script>
 
@@ -73,27 +70,13 @@ const STEPS = [
             <li>Sa unang pag-print mula rito, piliin ang RawBT at <strong>"Always"</strong> para hindi na magtanong.</li>
           </ol>
 
-          <div v-else-if="step === 3" class="small">
+          <div v-else class="small">
             <div class="d-flex flex-wrap align-items-center gap-2">
               <label for="prWidth">Lapad ng papel:</label>
               <select id="prWidth" v-model.number="testWidth" class="form-select form-select-sm w-auto"><option :value="58">58mm</option><option :value="80">80mm</option></select>
               <button type="button" class="btn btn-sm btn-outline-primary" :disabled="!android" @click="testPrint"><i class="bi bi-printer me-1"></i>Mag-test print</button>
             </div>
             <div class="form-text">{{ android ? "Dapat lumabas ang PRINTER TEST na may tuwid na kaliwa at kanan." : "Sa Android device lang gumagana ang test print." }}</div>
-          </div>
-
-          <div v-else class="small">
-            <p class="mb-2">Para sa cash drawer na nakakabit sa printer (RJ11/RJ12 cable). Bubukas ito sa bawat bagong benta na may cash; hindi ito bubukas sa reprint.</p>
-            <div class="form-check form-switch mb-2">
-              <input id="prDrawer" v-model="model.cashDrawer" class="form-check-input" type="checkbox" />
-              <label class="form-check-label" for="prDrawer">Buksan ang cash drawer pagkatapos ng benta na may cash</label>
-            </div>
-            <div class="d-flex flex-wrap align-items-center gap-2">
-              <label for="prPin">Drawer pin:</label>
-              <select id="prPin" v-model.number="model.drawerPin" class="form-select form-select-sm w-auto" :disabled="!model.cashDrawer"><option :value="2">Pin 2 (karaniwan)</option><option :value="5">Pin 5</option></select>
-              <button type="button" class="btn btn-sm btn-outline-primary" :disabled="!android || !model.cashDrawer" @click="testDrawer"><i class="bi bi-inbox me-1"></i>Subukang buksan</button>
-            </div>
-            <div class="form-text">Kung hindi bumukas sa Pin 2, subukan ang Pin 5.</div>
           </div>
         </div>
 
@@ -102,6 +85,29 @@ const STEPS = [
           <label class="form-check-label" for="prDeviceOff">Huwag gamitin ang RawBT sa device na ito (browser print dito)</label>
         </div>
       </template>
+
+      <!-- Cash drawer (RawBT o USB) -->
+      <div class="border-top pt-2 mt-2 small">
+        <div class="form-check form-switch">
+          <input id="prDrawer" v-model="model.cashDrawer" class="form-check-input" type="checkbox" />
+          <label class="form-check-label" for="prDrawer"><strong>May cash drawer na nakakabit sa printer</strong> (RJ11/RJ12 cable)</label>
+        </div>
+        <div class="text-muted">Magkakaroon ng button na "Buksan ang drawer" sa POS, Cash Shift, Cash Count at Expenses.</div>
+        <template v-if="model.cashDrawer">
+          <ul class="ps-3 my-2">
+            <li><strong>RawBT (Android):</strong> walang papel, at kusa ring bubukas sa bawat bagong benta na may cash (hindi sa reprint).</li>
+            <li><strong>USB / System (PC):</strong> i-on ang "Open cash drawer" sa printer settings (Printing preferences) ng computer. Maliit na slip ang ipi-print ng button; bubukas din ang drawer kapag nag-print ng resibo.</li>
+          </ul>
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <template v-if="rawbt">
+              <label for="prPin">Drawer pin (RawBT):</label>
+              <select id="prPin" v-model.number="model.drawerPin" class="form-select form-select-sm w-auto"><option :value="2">Pin 2 (karaniwan)</option><option :value="5">Pin 5</option></select>
+            </template>
+            <button type="button" class="btn btn-sm btn-outline-primary" @click="testDrawer"><i class="bi bi-inbox me-1"></i>Subukang buksan</button>
+          </div>
+          <div v-if="rawbt" class="form-text">Kung hindi bumukas sa Pin 2, subukan ang Pin 5.</div>
+        </template>
+      </div>
       <div class="form-text">I-save ang Settings para mag-apply sa lahat ng device. Ang test print at test drawer ay hindi kailangang i-save.</div>
     </div>
   </div>

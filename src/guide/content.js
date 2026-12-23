@@ -35,6 +35,7 @@ export const GUIDE = {
       "Hindi madodoble ang benta kahit mapindot nang dalawang beses o maputol ang internet.",
       "Naka-save ang cart kahit ma-refresh ang page.",
       "Walang internet? Tuloy ang benta (cash o e-wallet). Naka-save sa device at kusang ipapadala pagbalik ng internet. Bawal muna ang utang at ang discount na kailangan ng Admin PIN.",
+      "May cash drawer? Pindutin ang 'Buksan ang drawer' (naka-ON sa Settings → Printer). Ang ▾ ay para piliin kung RawBT o USB sa device na ito.",
       "Ang pulang 'Offline' o dilaw na 'naghihintay' sa itaas: pindutin para makita ang mga offline na benta.",
     ],
     byType: {
@@ -238,7 +239,7 @@ export const GUIDE = {
   settings: {
     title: "Settings", roles: "admin",
     intro: "Profile ng negosyo, uri ng negosyo, features at mga patakaran sa POS.",
-    steps: ["Profile: pangalan, address at contact (lalabas sa resibo).", "Uri ng negosyo: pindutin ang 'Gamitin ang default features'. Para magdagdag ng negosyo o branch, humiling sa Add-ons (may dagdag na bayad, kailangan ng approval).", "POS at payments: paraan ng bayad, max discount, at patakaran sa utang.", "Printer: RawBT para sa Android + Bluetooth thermal printer (sundan ang 4 na hakbang), at cash drawer na bubukas sa benta na may cash."],
+    steps: ["Profile: pangalan, address at contact (lalabas sa resibo).", "Uri ng negosyo: pindutin ang 'Gamitin ang default features'. Para magdagdag ng negosyo o branch, humiling sa Add-ons (may dagdag na bayad, kailangan ng approval).", "POS at payments: paraan ng bayad, max discount, at patakaran sa utang.", "Printer: RawBT para sa Android + Bluetooth thermal printer (sundan ang 3 hakbang). Kung may cash drawer, i-ON ito roon (RawBT o USB) at pindutin ang 'Subukang buksan'."],
     tips: ["Hindi inirerekomenda ang negative stock."],
   },
   audit: { title: "Audit Log", roles: "admin", intro: "Sino, ano, kailan at ano ang binago (luma → bago) para sa mahahalagang aksyon (presyo, stock, edit/void/refund, customer, settings).", steps: ["Salain ayon sa uri (Produkto, Benta, Customer, Settings…).", "Tingnan ang 'Ano ang binago': ang luma ay naka-strike, ang bago ay berde."], tips: ["30 araw lang itinatago ang audit log; kusang nabubura ang mas luma.", "Hindi ito mababago o mabubura ng user."] },

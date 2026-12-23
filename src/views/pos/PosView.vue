@@ -5,7 +5,8 @@ import api, { errMsg } from "../../services/api.js";
 import { useAuthStore } from "../../stores/auth.js";
 import { pesoC, fmtM, newKey } from "../../utils/qty.js";
 import { PAYMENT_LABELS } from "../../utils/labels.js";
-import { printSaleReceipt, openDrawer, hasCash, usesRawBT } from "../../utils/printer.js";
+import { printSaleReceipt, autoOpenDrawer, hasCash, usesRawBT } from "../../utils/printer.js";
+import CashDrawerButton from "../../components/CashDrawerButton.vue";
 import ProductPicker from "../../components/ProductPicker.vue";
 import PosButtons from "../../components/PosButtons.vue";
 import AppModal from "../../components/AppModal.vue";
@@ -394,8 +395,8 @@ function newSale() {
 const printReceipt = (pdf = false) => printSaleReceipt(auth, { el: receiptEl.value?.$el, sale: done.value.sale, receipt: done.value.receipt, pdf });
 const rawbt = computed(() => usesRawBT(auth));
 // Cash drawer (nakakabit sa printer): bubukas sa bagong benta na may cash — hindi sa reprint
-const drawerOpened = ref(false);
-watch(done, (d) => { drawerOpened.value = !!d && hasCash(d.sale) && openDrawer(auth); });
+const drawerAuto = ref(""); // "" | SENT | BLOCKED
+watch(done, (d) => { drawerAuto.value = d && hasCash(d.sale) ? autoOpenDrawer(auth) : ""; });
 
 // ------------------------------------------------------------------ keyboard
 function onKey(e) {
@@ -429,7 +430,8 @@ onBeforeUnmount(() => {
       <span v-if="session" class="badge text-bg-success-subtle text-success-emphasis border border-success-subtle">
         <i class="bi bi-cash-coin me-1"></i>Bukas ang shift · {{ session.summary.salesCount }} benta
       </span>
-      <div class="ms-auto d-flex gap-2">
+      <div class="ms-auto d-flex flex-wrap justify-content-end gap-2">
+        <CashDrawerButton v-if="session" reason="POS" />
         <router-link to="/sales" class="btn btn-outline-secondary btn-sm"><i class="bi bi-receipt-cutoff me-1"></i>Sales</router-link>
         <router-link to="/shift" class="btn btn-outline-secondary btn-sm"><i class="bi bi-cash-coin me-1"></i>Shift</router-link>
       </div>
@@ -640,12 +642,16 @@ onBeforeUnmount(() => {
         <div v-if="done.offline" class="alert alert-warning small py-2 mt-2 mb-0 text-start">
           <i class="bi bi-wifi-off me-1"></i>Naka-save sa device ({{ done.sale.saleNo }}). Ipapadala kapag may internet na; doon ibibigay ang opisyal na numero.
         </div>
+        <div class="mt-2">
+          <CashDrawerButton :reason="`Benta ${done.sale.saleNo}`" :btn-class="drawerAuto === 'BLOCKED' ? 'btn-warning' : 'btn-outline-secondary'" />
+          <div v-if="drawerAuto === 'SENT'" class="small text-muted mt-1">Naipadala ang utos sa cash drawer. Pindutin kung hindi bumukas.</div>
+          <div v-else-if="drawerAuto === 'BLOCKED'" class="small text-danger mt-1">Hindi kusang nabuksan ang cash drawer (natagalan ang pag-save). Pindutin ang button.</div>
+        </div>
       </div>
       <div class="border rounded-3 bg-light py-2 receipt-preview">
         <ReceiptPaper ref="receiptEl" :sale="done.sale" :receipt="done.receipt" />
       </div>
       <template #footer>
-        <span v-if="drawerOpened" class="small text-muted me-auto"><i class="bi bi-inbox me-1"></i>Binuksan ang cash drawer</span>
         <button v-if="rawbt" class="btn btn-outline-secondary" title="Browser print / Save as PDF" @click="printReceipt(true)"><i class="bi bi-file-earmark-pdf me-1"></i>PDF</button>
         <button class="btn btn-outline-primary" @click="printReceipt()"><i class="bi bi-printer me-1"></i>I-print<span v-if="rawbt" class="small"> (RawBT)</span></button>
         <button class="btn btn-primary" @click="newSale"><i class="bi bi-plus-lg me-1"></i>Bagong benta (Enter)</button>

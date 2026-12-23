@@ -6,6 +6,7 @@ import { pesoC } from "../../utils/qty.js";
 import { businessDay } from "../../utils/phTime.js";
 import { PAYMENT_LABELS, EXPENSE_METHODS } from "../../utils/labels.js";
 import AppModal from "../../components/AppModal.vue";
+import CashDrawerButton from "../../components/CashDrawerButton.vue";
 
 // Expenses — kada branch. "Galing sa drawer" → bawas sa expected cash ng shift.
 // CASHIER (kapag pinayagan sa Settings): cash mula sa sariling shift, ngayong araw, sariling tala lang.
@@ -188,7 +189,7 @@ onMounted(async () => { await loadCats(); await load(); });
         </div>
         <div v-if="form.method !== 'CASH'" class="mb-2"><label class="form-label small fw-semibold" for="xRef">Reference no.</label><input id="xRef" v-model.trim="form.reference" class="form-control form-control-sm" /></div>
         <div v-if="!admin && shiftsLoaded" class="small rounded-3 p-2 mb-2" :class="openShifts.length ? 'bg-body-tertiary' : 'alert alert-warning'">
-          <template v-if="openShifts.length">Babawasin sa drawer ng shift mo · laman <strong>{{ pesoC(openShifts[0].summary?.expectedC) }}</strong></template>
+          <template v-if="openShifts.length">Babawasin sa drawer ng shift mo · laman <strong>{{ pesoC(openShifts[0].summary?.expectedC) }}</strong><div class="mt-2"><CashDrawerButton reason="Gastos" /></div></template>
           <template v-else>Wala kang bukas na shift. <router-link to="/shift">Mag-open muna ng shift</router-link> para makapagtala ng gastos.</template>
         </div>
         <div v-if="admin && form.method === 'CASH'" class="border rounded-3 p-2 mb-2">
@@ -199,6 +200,7 @@ onMounted(async () => { await loadCats(); await load(); });
           <select v-if="form.fromDrawer" v-model="form.session" class="form-select form-select-sm mt-2" aria-label="Shift">
             <option v-for="s in openShifts" :key="s._id" :value="s._id">Shift ni {{ s.cashierName }} — laman {{ pesoC(s.summary?.expectedC) }}</option>
           </select>
+          <div v-if="form.fromDrawer" class="mt-2"><CashDrawerButton reason="Gastos" /></div>
           <div v-if="!openShifts.length" class="small text-muted mt-1">Walang bukas na shift sa branch — ituturing na hindi galing sa drawer.</div>
         </div>
         <div class="mb-2"><label class="form-label small fw-semibold" for="xPayee">Binayaran (payee)</label><input id="xPayee" v-model.trim="form.payee" class="form-control form-control-sm" placeholder="hal. Meralco, Kuya na naghakot" /></div>

@@ -11,6 +11,7 @@ import { ref, reactive, computed, onMounted } from "vue";
 import api, { errMsg } from "../../services/api.js";
 import { useAuthStore } from "../../stores/auth.js";
 import { pesoC } from "../../utils/qty.js";
+import CashDrawerButton from "../../components/CashDrawerButton.vue";
 
 const auth = useAuthStore();
 const manage = auth.can("cash.session.manage");
@@ -144,7 +145,8 @@ const badge = (c) => (c.varianceC === 0 ? ["success", "Tugma"] : c.varianceC < 0
         <h5 class="fw-bold mb-0"><i class="bi bi-calculator me-2"></i>Cash Count</h5>
         <div class="small text-muted">Bilangin ang laman ng kaha at tingnan kung may kulang o sobra</div>
       </div>
-      <div class="d-flex align-items-center gap-2">
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <CashDrawerButton v-if="shift" reason="Cash Count" />
         <select v-if="manage && choices.length > 1" v-model="pickedId" class="form-select form-select-sm" style="max-width: 260px" aria-label="Shift na bibilangin" @change="pick">
           <option v-for="c in choices" :key="c._id" :value="c._id">{{ c.cashierName }} · bukas {{ fmt(c.openedAt) }}</option>
         </select>
